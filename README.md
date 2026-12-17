@@ -6,6 +6,12 @@ DSH（DeepSeek Harness）的 Live2D 桌宠：跟随助手运行状态切换动�
 > 唯一要手动的是 **Live2D Cubism Core**：它属 Live2D 专有许可，不能随包分发，请从 [Live2D 官网](https://www.live2d.com/en/sdk/download/web/) 下载 `live2dcubismcore.min.js` 放到 `~/.dsh/live2d/`。
 > 模型 **DeepSeek-chan** 由 [Kamiya Ryoko](https://vgen.co/KAMIYA)（神宫凉子）绘制并免费发布、霓虹猫_NeonNeko 绑定，本仓库已在作者许可下把模型放进 GitHub Release 附件。
 
+## v0.7.11 · 兼容 DSH 0.3
+
+修复了 DSH 0.3.0-rc.3 在安装或启动时因版本声明拒绝加载桌宠的问题。保留原有 DSH 0.2 系列支持，已在 0.2.3-alpha.2 和 0.3.0-rc.3 上验证桌宠自动启动、模型加载和窗口置顶。
+
+已安装旧版的用户可直接升级插件并重启 DSH。已有的模型、Cubism Core 和个人设置可以继续使用。
+
 ## 状态表现
 
 | DSH 状态 | 桌宠表现 |
@@ -27,7 +33,7 @@ Windows 上 `dsh` **通常不在 PATH 里**，直接敲会提示"无法识别"�
 ```powershell
 # 假设 DSH 装在 F:\dsh1（换成你自己的安装目录）
 $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.6.10
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.7.11
 ```
 
 不想用命令行的话，直接在 DSH 的 **设置 → 插件** 里装也行，效果一样。
@@ -36,16 +42,16 @@ $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
 
 ```powershell
 # 推荐：指定版本，避免刚发布时缓存滞后装到旧版
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.6.10
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.7.11
 
 # 或从 Release 里的 tgz
-& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.6.10.tgz'
+& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.7.11.tgz'
 
 # 或直接从 GitHub 源码装
-& $dsh plugin --profile desktop add github:hjw200775-ops/dsh-live2d-pet-
+& $dsh plugin --profile desktop add github:hjw200775-ops/dsh-live2d-pet
 ```
 
-**0.6.9 起（当前 0.6.10）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
+**0.6.9 起（当前 0.7.11）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
 `Ignored build scripts`，命令正常返回 0，插件管理器才会把这一层挂进 `dsh.profile.bundles`。
 
 > 0.6.8 及更早会返回退出码 1，于是出现"包装了、层没挂上、桌宠永远不出现"的问题——必须手改 bundles 才行。
@@ -116,7 +122,7 @@ npx dsh-live2d-setup
 ```
 
 模型包（48 MB）走的是 `api.github.com`，脚本自带直链回退；如果两条都不通，可以手动从
-[Releases](https://github.com/hjw200775-ops/dsh-live2d-pet-/releases) 下载模型 zip，解压到
+[Releases](https://github.com/hjw200775-ops/dsh-live2d-pet/releases) 下载模型 zip，解压到
 `~/.dsh/live2d`（应得到 `~/.dsh/live2d/DeepSeek-chan/大肥鱼.model3.json`）。
 
 ### 3.2 出问题了：先跑自检
