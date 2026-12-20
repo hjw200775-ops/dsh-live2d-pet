@@ -6,6 +6,7 @@
  *
  * Electron 运行时会自动准备（缓存于 ~/.dsh/live2d/electron/v<版本>，只需一次）。
  */
+import { desktopWorkDir } from '../src/launch-desktop.mjs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +20,9 @@ const {ensureBody} = await import('../src/body.mjs');
 const {configDir,local} = await resolveModelConfig();
 if (!local.modelFile || !local.coreFile) throw Error('Run dsh-live2d-setup and import Cubism Core first');
 const bodyFile = await ensureBody(configDir,local.autoFetchModel !== false && process.env.DSH_LIVE2D_NO_AUTOFETCH !== '1');
+// The CLI stays alive until the pet exits. Move the parent out of the package too.
+const cwd = desktopWorkDir(pluginRoot, configDir);
+process.chdir(cwd);
 const log = message => console.log(message);
 
 let electron;
@@ -32,5 +36,5 @@ try {
 
 const env = { ...process.env, DSH_R231_STATE:configDir, DSH_R231_FACE:local.modelFile, DSH_R231_CORE:local.coreFile };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(electron, [main,bodyFile,'--personal'], { stdio: 'inherit', cwd: pluginRoot, env });
+const child = spawn(electron, [main,bodyFile,'--personal'], { stdio: 'inherit', cwd, env });
 child.on('exit', code => process.exit(code ?? 0));

@@ -17,3 +17,30 @@ test('desktop launch strips the host electron flag and reports a missing runtime
   assert.equal(result.started, false);
   assert.equal(calls.length, 0);
 });
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chooseWorkDir } from '../src/workdir.cjs';
+import { desktopWorkDir } from '../src/launch-desktop.mjs';
+
+test('reject the package and descendants, accept sibling and normalize candidates', () => {
+  const root = path.resolve('a','plugin');
+  const sibling = root + '-data';
+  assert.equal(chooseWorkDir(root, [null, '', 'relative',root,root+'/sub', sibling+'/sub/..']), sibling);
+  assert.throws(()=>chooseWorkDir(root,[root+'/tmp/../nested']),RangeError);
+  assert.throws(()=>chooseWorkDir('relative',[]),TypeError);
+  assert.throws(()=>chooseWorkDir(root,null),TypeError);
+  if(process.platform==='win32'){
+    assert.throws(()=>chooseWorkDir(root,[root.toUpperCase()]),RangeError);
+    assert.equal(chooseWorkDir('D:/plugin',['C:/data']),path.normalize('C:/data'));
+  }
+});
+
+test('the automatic launch uses a stable existing directory outside the plugin', () => {
+  const root=fileURLToPath(new URL('../',import.meta.url));
+  const state=desktopWorkDir(root,path.join(root,'src'));
+  let options;
+  startDesktopPet({pluginRoot:root,configFile:'cfg',env:{DSH_R231_STATE:state},electron:'electron',
+    spawnProcess(exe,args,opts){options=opts;return {pid:1}}});
+  assert.equal(options.cwd,state);
+  assert.equal(chooseWorkDir(root,[state]),state);
+});

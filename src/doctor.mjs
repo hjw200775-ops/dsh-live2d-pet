@@ -75,10 +75,21 @@ export async function runDoctor({ home = homedir(), pluginRoot, env = process.en
     legacyElectron || (electronReady ? `${cachedElectron}（v${ELECTRON_VERSION}）` : `没有 v${ELECTRON_VERSION}`),
     '首次启动会自动下载；国内网络会自动切镜像');
 
-  const bridge = path.join(configDir, 'desktop-bridge.json');
-  const bridgeAge = Date.now() - (await mtimeOf(bridge));
-  const windowUp = bridgeAge < 120000;
-  add('window', '桌面窗口', windowUp, windowUp ? `运行中（bridge 更新于 ${Math.round(bridgeAge / 1000)} 秒前）` : '没检测到运行中的窗口', '启动 DSH 后会自动出现；也可以手动跑 npx dsh-live2d-desktop，或打开日志看 APP_FAIL');
+  // A discovery file is written once, not on every heartbeat. Never signal or stop a pet.
+  let windowUp = false;
+  for (const name of ['r22-dialogue.json', 'desktop-bridge.json']) {
+    try {
+      const {pid} = JSON.parse(await readFile(path.join(configDir, name), 'utf8'));
+      if (!Number.isSafeInteger(pid) || pid <= 0) continue;
+      process.kill(pid, 0); // existence probe only
+      windowUp = true;
+      break;
+    } catch { /* missing, stale or unreadable registration */ }
+  }
+  add('window', '桌面窗口', windowUp, windowUp ? '桌宠登记的进程仍在运行（仅供参考）' : '未检测到桌宠进程', '启动 DSH 或执行 npx dsh-live2d-desktop 后可重新检查');
+  if (process.platform === 'win32' && windowUp) {
+    add('upgrade', 'Windows 更新提醒', true, '升级前请从托盘退出旧桌宠，再完全退出 DSH。若出现 ERR_PNPM_EPERM，退出后重试，无需删除模型或配置。');
+  }
 
   const dir = logsDir(home);
   const logFile = path.join(dir, `host-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.log`);

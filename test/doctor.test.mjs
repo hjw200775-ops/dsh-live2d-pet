@@ -37,7 +37,7 @@ async function healthyHome() {
   await writeFile(electron, 'binary');
 
   const bridge = path.join(dir, 'desktop-bridge.json');
-  await writeFile(bridge, JSON.stringify({ port: 1, token: 'x', pid: 1 }));
+  await writeFile(bridge, JSON.stringify({ port: 1, token: 'x', pid: process.pid }));
 
   return { home, dir, pluginDir, electron };
 }
@@ -93,7 +93,15 @@ test('窗口不在运行时提示怎么拉起', async () => {
   const { home, dir } = await healthyHome();
   try {
     const old = new Date(Date.now() - 30 * 60 * 1000);
-    await utimes(path.join(dir, 'desktop-bridge.json'), old, old);
+    const modern = path.join(dir, 'r22-dialogue.json');
+    await writeFile(modern, JSON.stringify({pid: process.pid}));
+    await utimes(modern, old, old);
+    await rm(path.join(dir, 'desktop-bridge.json'));
+    const active = await runDoctor({home,env:{}});
+    assert.ok(active.checks.find(x => x.id === 'window').ok);
+    if (process.platform === 'win32') assert.match(formatReport(active), /ERR_PNPM_EPERM/);
+    await writeFile(modern, JSON.stringify({pid:-1}));
+    await writeFile(path.join(dir, 'desktop-bridge.json'), JSON.stringify({pid:0}));
     const report = await runDoctor({ home, env: {} });
     const win = report.checks.find(check => check.id === 'window');
     assert.equal(win.ok, false);

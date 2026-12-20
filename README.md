@@ -6,6 +6,12 @@ DSH（DeepSeek Harness）的 Live2D 桌宠：跟随助手运行状态切换动�
 > 唯一要手动的是 **Live2D Cubism Core**：它属 Live2D 专有许可，不能随包分发，请从 [Live2D 官网](https://www.live2d.com/en/sdk/download/web/) 下载 `live2dcubismcore.min.js` 放到 `~/.dsh/live2d/`。
 > 模型 **DeepSeek-chan** 由 [Kamiya Ryoko](https://vgen.co/KAMIYA)（神宫凉子）绘制并免费发布、霓虹猫_NeonNeko 绑定，本仓库已在作者许可下把模型放进 GitHub Release 附件。
 
+## v0.8.2 · Windows 更新修复
+
+**首次升级前，请右键系统托盘里的桌宠图标并选择退出，再完全退出 DSH（包括托盘）。** 旧版桌宠可能独立常驻，即使关掉 DSH 窗口也仍会占用插件目录。请在插件目录外执行下方安装命令。无需删除模型、配置或存档，升级后重新启动 DSH 即可。
+
+本次调整了 DSH 自动启动及手动启动时的工作目录，减少 pnpm 替换目录时的 ERR_PNPM_EPERM。沿用 v0.8.0 模型及默认静音设置。可运行 npx dsh-live2d-doctor 查看桌宠进程提示。检测仅参考本机登记的进程，不会结束任何程序，也无法排除其他应用占用。若仍报错，请关闭指向插件目录的终端，重启电脑后先更新，再启动桌宠，并检查目录写权限。
+
 ## v0.8.1 · 默认关闭系统朗读
 
 新安装和从 0.8.0 升级后，系统朗读均默认关闭，保留文字气泡和自主活动设置。如需使用 Windows 合成语音，可右键托盘图标，勾选「中文语音朗读」。更新后请退出旧桌宠并重新启动。模型沿用 v0.8.0。
@@ -41,7 +47,7 @@ Windows 上 `dsh` **通常不在 PATH 里**，直接敲会提示"无法识别"�
 ```powershell
 # 假设 DSH 装在 F:\dsh1（换成你自己的安装目录）
 $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.1
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.2
 ```
 
 不想用命令行的话，直接在 DSH 的 **设置 → 插件** 里装也行，效果一样。
@@ -50,16 +56,16 @@ $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
 
 ```powershell
 # 推荐：指定版本，避免刚发布时缓存滞后装到旧版
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.1
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.2
 
 # 或从 Release 里的 tgz
-& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.8.1.tgz'
+& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.8.2.tgz'
 
 # 或直接从 GitHub 源码装
 & $dsh plugin --profile desktop add github:hjw200775-ops/dsh-live2d-pet
 ```
 
-**0.6.9 起（当前 0.8.1）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
+**0.6.9 起（当前 0.8.2）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
 `Ignored build scripts`，命令正常返回 0，插件管理器才会把这一层挂进 `dsh.profile.bundles`。
 
 > 0.6.8 及更早会返回退出码 1，于是出现"包装了、层没挂上、桌宠永远不出现"的问题——必须手改 bundles 才行。
