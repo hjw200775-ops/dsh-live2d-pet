@@ -2,7 +2,7 @@ const {spawn}=require('node:child_process');
 const path=require('node:path'),fs=require('node:fs');
 module.exports=function({profile,fresh,file,dialogue,send,log,mute}){
  let committed;
- let online=false,enabled=true,pending,worker,id=0,voice='',feedback,settle,reminder=0,jump=-1e5;
+ let online=false,enabled=false,pending,worker,id=0,voice='',feedback,settle,reminder=0,jump=-1e5;
  function remember(type,mood){
    profile.remember(type,mood);
    try{

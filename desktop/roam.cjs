@@ -774,7 +774,7 @@ app.whenReady().then(async()=>{
  tray.setToolTip(`DeepSeek 酱 ${version} · 轻放窗沿或屏幕两侧`);
  const down=()=>{if(personal&&mode==='peek')return recall();if(social)return depart(null);if(mode!=='hold')enter('fall')};
  tray.setContextMenu(Menu.buildFromTemplate([...(personal?[
-   {label:'中文语音朗读',type:'checkbox',checked:true,click:i=>companion.toggle(i.checked)},
+   {label:'中文语音朗读',type:'checkbox',checked:false,click:i=>companion.toggle(i.checked)},
    {label:'在线主动搭话（使用 DSH 密钥，可能计费）',type:'checkbox',checked:false,click:i=>companion.online(i.checked)},
    {label:'清除互动记忆',click:()=>companion.reset()}
  ]:[]),...(expressive?[{label:'显示回复气泡',type:'checkbox',checked:true,click:item=>{showText=item.checked}}]:[]),{label:'自主活动',type:'checkbox',checked:true,click:item=>{auto=item.checked}},{label:'寻找窗沿',click:()=>search(true)},{label:'躲到边缘',click:hide},{label:'跳下',click:down},{label:`退出 ${version}`,click:()=>app.quit()}]));

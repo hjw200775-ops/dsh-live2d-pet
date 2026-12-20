@@ -20,11 +20,11 @@ async function setup(dir,qa,native=false){
  let anchor=Number.isFinite(saved.anchor)?saved.anchor:null
  const {recoveryGate}=await import('../src/desktop/recovery-gate.mjs')
  const recovery=recoveryGate()
- let motion={id:0},loaded=false,autonomy=saved.autonomy!==false,voice=native?saved.voice===true:saved.voice!==false,bubbles=saved.bubbles!==false,online=false
+ let motion={id:0},loaded=false,autonomy=saved.autonomy!==false,voice=saved.voiceOptIn===true&&saved.voice===true,bubbles=saved.bubbles!==false,online=false
  const persist=()=>{
   try{
    const tmp=file+'.'+process.pid+'.tmp'
-   fs.writeFileSync(tmp,JSON.stringify({...prefs,anchor,hover,air,autonomy,voice,bubbles},null,2))
+   fs.writeFileSync(tmp,JSON.stringify({...prefs,anchor,hover,air,autonomy,voice,voiceOptIn:voice,bubbles},null,2))
    fs.renameSync(tmp,file)
   }catch{log('保存候选设置失败')}
  }

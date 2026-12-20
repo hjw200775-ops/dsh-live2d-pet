@@ -6,9 +6,13 @@ DSH（DeepSeek Harness）的 Live2D 桌宠：跟随助手运行状态切换动�
 > 唯一要手动的是 **Live2D Cubism Core**：它属 Live2D 专有许可，不能随包分发，请从 [Live2D 官网](https://www.live2d.com/en/sdk/download/web/) 下载 `live2dcubismcore.min.js` 放到 `~/.dsh/live2d/`。
 > 模型 **DeepSeek-chan** 由 [Kamiya Ryoko](https://vgen.co/KAMIYA)（神宫凉子）绘制并免费发布、霓虹猫_NeonNeko 绑定，本仓库已在作者许可下把模型放进 GitHub Release 附件。
 
+## v0.8.1 · 默认关闭系统朗读
+
+新安装和从 0.8.0 升级后，系统朗读均默认关闭，保留文字气泡和自主活动设置。如需使用 Windows 合成语音，可右键托盘图标，勾选「中文语音朗读」。更新后请退出旧桌宠并重新启动。模型沿用 v0.8.0。
+
 ## v0.8.0 · RC3 桌宠
 
-Windows 桌面模式加入自主待机、坐姿、换装、触摸反馈和任务气泡，改善袖子和体型 1 的互动。任务跟随 DSH 发出的事件，无指定目录或 TXT 要求。取消反馈取决于宿主是否提供中止事件，未附带修改版 DSH。首次启动请先放好 Core。若关闭自动下载，请将本次 GitHub Release 的 RC3-body-0.8.0.zip 解压至 ~/.dsh/live2d/body-0.8.0/，确保其下有 model/model.model3.json。插件更新后完全退出旧桌宠，再重启 DSH。
+Windows 桌面模式加入自主待机、坐姿、换装、触摸反馈和任务气泡，改善袖子和体型 1 的互动。任务跟随 DSH 发出的事件，无指定目录或 TXT 要求。取消反馈取决于宿主是否提供中止事件，未附带修改版 DSH。首次启动请先放好 Core。若关闭自动下载，请将v0.8.0 GitHub Release 的 RC3-body-0.8.0.zip 解压至 ~/.dsh/live2d/body-0.8.0/，确保其下有 model/model.model3.json。插件更新后完全退出旧桌宠，再重启 DSH。
 
 ## v0.7.11 · 兼容 DSH 0.3
 
@@ -37,7 +41,7 @@ Windows 上 `dsh` **通常不在 PATH 里**，直接敲会提示"无法识别"�
 ```powershell
 # 假设 DSH 装在 F:\dsh1（换成你自己的安装目录）
 $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.0
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.1
 ```
 
 不想用命令行的话，直接在 DSH 的 **设置 → 插件** 里装也行，效果一样。
@@ -46,16 +50,16 @@ $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
 
 ```powershell
 # 推荐：指定版本，避免刚发布时缓存滞后装到旧版
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.0
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.1
 
 # 或从 Release 里的 tgz
-& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.8.0.tgz'
+& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.8.1.tgz'
 
 # 或直接从 GitHub 源码装
 & $dsh plugin --profile desktop add github:hjw200775-ops/dsh-live2d-pet
 ```
 
-**0.6.9 起（当前 0.8.0）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
+**0.6.9 起（当前 0.8.1）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
 `Ignored build scripts`，命令正常返回 0，插件管理器才会把这一层挂进 `dsh.profile.bundles`。
 
 > 0.6.8 及更早会返回退出码 1，于是出现"包装了、层没挂上、桌宠永远不出现"的问题——必须手改 bundles 才行。
@@ -205,7 +209,7 @@ node scripts/check_release.mjs  # 发布前检查：不得混入模型 / Core / 
 ## 已知限制
 
 - 浮层在 DSH 内，不能拖出窗口；透明区域仍接收鼠标，没有逐像素点击穿透。
-- 未实现语音、音频口型、多角色切换。
+- 未实现多角色切换。
 - 其他模型若缺少对应动作/表情，需要自行映射；不保证套用本模型的动作名即可运行。
 - 5 张 4096 纹理占用显存，兼容性结论仅覆盖作者本机测试组合。
 
