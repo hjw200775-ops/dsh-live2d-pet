@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdtemp,writeFile,mkdir,link,symlink,rm} from 'node:fs/promises'
-import {fileURLToPath} from 'node:url'
+import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {readSample,readerTool} from '../src/reader.mjs'
 import {createActivity} from '../src/activity.js'
 test('reader rejects out-of-directory, linked, unrequested and oversized files',async t=>{
- const top=await mkdtemp(fileURLToPath(new URL('../../qa/test-reader-',import.meta.url)))
+ const top=await mkdtemp(path.join(tmpdir(),'test-reader-'))
  t.after(()=>rm(top,{recursive:true,force:true}))
  const a=path.join(top,'samples'),b=path.join(top,'outside')
  await mkdir(a);await mkdir(b)
