@@ -1,4 +1,6 @@
 import { noise1D, seededRandom, smoothstep } from './noise.mjs';
+import { createRestSway } from './rest-sway.mjs';
+import { createLegShake } from './leg-shake.mjs';
 
 const SHIFT_BLEND_SECONDS = 2.8;
 
@@ -33,12 +35,32 @@ export function createIdleMotion({ seed = 31 } = {}) {
   let elapsed = 0;
   let weight = 0;
   let attention = 0;
+  const restSway = createRestSway({ seed: seed + 17 });
+  const legShake = createLegShake({ seed: seed + 31 });
+  const body = { PositionX: 0, PositionZ: 0, AngleZ: 0 };
+  let restTime = 0;
+  let wasResting = false;
   return {
-    valueAt(time, enabled = true, { looking = false } = {}) {
+    get busy() { return legShake.shaking || Object.values(body).some(value => Math.abs(value) > 0.02); },
+    get shaking() { return legShake.shaking; },
+    get nextLegAt() { return legShake.nextAt; },
+    canStartGesture(time) {
+      // Let an approaching tremor use its slot before a new automatic hand gesture starts.
+      return legShake.nextAt === null || legShake.nextAt > time + 4;
+    },
+    valueAt(time, enabled = true, { looking = false, resting = enabled } = {}) {
       if (!Number.isFinite(time)) return {};
       const dt = previous === null ? 0 : Math.max(0, Math.min(0.05, time - previous));
       previous = time;
       if (enabled) elapsed += dt;
+      if (resting !== wasResting) {
+        restTime = 0;
+        restSway.reset();
+        legShake.reset(time);
+        wasResting = resting;
+      }
+      if (resting) restTime += dt;
+
       weight = Math.max(0, Math.min(1, weight + (enabled ? 1 : -1) * dt / 0.7));
       attention += ((looking ? 1 : 0) - attention) * (1 - Math.exp(-dt / .2));
       const headWeight = 1 - .8 * attention;
@@ -49,7 +71,16 @@ export function createIdleMotion({ seed = 31 } = {}) {
         AngleZ: balance.AngleZ + noise1D(elapsed / 5.6, seed + 3) * .7,
         PositionX: balance.PositionX + noise1D(elapsed / 6.1, seed + 4) * .25,
       };
-      return Object.fromEntries(Object.entries(values).map(([id, value]) => [id, value * smoothstep(weight)]));
+      const output = Object.fromEntries(Object.entries(values).map(([id, value]) => [id, value * smoothstep(weight)]));
+      const bodyTarget = enabled && resting ? restSway.valueAt(restTime, { blocked: legShake.shaking }) : {};
+      const blend = 1 - Math.exp(-dt / 0.2);
+      for (const id of Object.keys(body)) {
+        body[id] += ((bodyTarget[id] || 0) - body[id]) * blend;
+        if (Math.abs(body[id]) < 1e-6) body[id] = 0;
+        output[id] = (output[id] || 0) + body[id];
+      }
+      const bodyBusy = [body, bodyTarget].some(layer => Object.values(layer).some(value => Math.abs(value) > 1e-5));
+      return Object.assign(output, legShake.valueAt(time, enabled && resting, { blocked: bodyBusy }));
     },
   };
 }

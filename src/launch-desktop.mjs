@@ -21,9 +21,9 @@ export function desktopLaunchEnv(env, configFile) {
 /** Open the current desktop pet. A second launch exits because the window locks a single instance. */
 export function startDesktopPet({ pluginRoot, configFile, env = process.env, spawnProcess = spawn, electron = null }) {
   const binary = electron || findElectron(pluginRoot);
-  const main = path.join(pluginRoot, 'desktop', 'main.mjs');
+  const main = path.join(pluginRoot, 'desktop', env.DSH_R231_MODEL?'roam.cjs':'main.mjs');
   if (!binary || !existsSync(main)) return { started: false, reason: binary ? 'desktop-missing' : 'electron-missing' };
-  const child = spawnProcess(binary, [main], {
+  const child = spawnProcess(binary, env.DSH_R231_MODEL?[main,env.DSH_R231_MODEL,'--personal']:[main], {
     cwd: pluginRoot,
     detached: true,
     stdio: 'ignore',

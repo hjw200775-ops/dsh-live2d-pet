@@ -23,7 +23,7 @@ import { pathToFileURL } from 'node:url';
 export const DEFAULT_DEST = path.join(homedir(), '.dsh', 'live2d');
 
 export const OWNER = 'hjw200775-ops';
-export const REPO = 'dsh-live2d-pet-';
+export const REPO = 'dsh-live2d-pet';
 export const TAG = 'v0.6.5';
 export const ASSET = 'DeepSeek-chan_model_for_dsh-live2d-pet_v1.zip';
 export const MODEL_SHA256 = 'e661bad675bc1d29213b2906dde8a1e1069ee5b721e9c06a71b6e9317db892bc';
@@ -79,7 +79,7 @@ export async function resolveAsset(tag = TAG, asset = ASSET) {
   return { url: found.url, size: found.size };
 }
 
-async function download(url, { accept = 'application/octet-stream', timeoutMs = 15 * 60 * 1000 } = {}) {
+export async function download(url, { accept = 'application/octet-stream', timeoutMs = 15 * 60 * 1000 } = {}) {
   const res = await fetch(url, {
     headers: { Accept: accept, 'User-Agent': UA },
     redirect: 'follow',

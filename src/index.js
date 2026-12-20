@@ -1,8 +1,14 @@
+import {ensureBody} from './body.mjs';
+import {trackStops} from './turn-stop.mjs';
+import {localAgent} from './local-agent.mjs';
 import { readFile, access } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startViewer } from './viewer-server.js';
+import {localChat} from './local-chat.mjs';
+import {personaLink} from './persona-link.mjs';
+import {publishDialogue} from './dialogue.mjs';
 import {createActivity} from './activity.js';
 import { createBalance } from './balance.mjs';
 import { startBridgePublisher } from './bridge.mjs';
@@ -57,24 +63,33 @@ export async function resolveModelConfig(config = {}, { env = process.env, home 
   return { configDir: dir, configFile, local: merged };
 }
 
-export async function apply(ctx, config = {}) {
+export async function apply(ctx,config={}){
+  return applyInState(ctx,config,path.join(homedir(),'.dsh','live2d'));
+}
+
+export async function applyInState(ctx,config,state){
   if (ctx.webServer.host && ctx.webServer.host !== '127.0.0.1') throw new Error('Live2D 私有模型仅支持监听 127.0.0.1 的 DSH 宿主');
   const pluginRoot = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
   // 宿主侧的日志也落盘：Electron 下载失败、模型下载失败都只发生在这里
-  const log = createFileLogger({ name: 'host' }).log;
-  let { configDir, configFile, local } = await resolveModelConfig(config);
+
+  const log = createFileLogger({ home:state,name:'host' }).log;
+  let { configDir, configFile, local } = await resolveModelConfig({...config,configFile:path.join(state,'config.json'),overlay:config.overlay===true,autoFetchModel:config.autoFetchModel!==false});
 
   // 首次安装的机器上没有模型：这里自动补齐（Core 受授权限制，只能提示用户自己放）。
   // 已经装好的机器上这一步只是两次文件检查，不影响启动速度。
   const assets = await prepareAssets({ pluginRoot, configDir, local, config, log });
-  if (assets.fetched) ({ configDir, configFile, local } = await resolveModelConfig(config));
+  if (!assets.model.ready || !assets.core.ready) throw Error("Missing local Live2D assets");
 
+  if (!local.modelFile) local = (await resolveModelConfig({...local,configFile})).local;
+  // Both publishers use the candidate's authenticated endpoint. Daily files stay private.
+  configDir=state;
+  local={...local,bridgeFile:path.join(state,'r22-dialogue.json'),companionFile:path.join(state,'r22-dialogue.json'),dialogueFile:path.join(state,'r21-dialogue.json')};
   const activity=createActivity();
   const bridgeFile=local.bridgeFile || path.join(configDir,'desktop-bridge.json');
   const balance=createBalance({
     lowBalance:Number(config.lowBalance??local.lowBalance??1)||1,
     resolveKey:async()=>{
-      if(!ctx.credentials||typeof ctx.credentials.resolve!=='function')return null;
+      if(config.allowOnline!==true||!ctx.credentials||typeof ctx.credentials.resolve!=='function')return null;
       return ctx.credentials.resolve(config.credential||local.credential||'DEEPSEEK_API_KEY');
     },
   });
@@ -83,12 +98,22 @@ export async function apply(ctx, config = {}) {
   const stopBridge=bridgeFile?startBridgePublisher({activity,bridgeFile,balance}):()=>{};
   const showOverlay=local.overlay!==false && config.overlay!==false;
   let viewer;
-  if(showOverlay) viewer=await startViewer({ ...local, configDir, preferencesFile:local.preferencesFile || path.join(configDir,'preferences.json'), activity });
+  // An embedded overlay already shares the activity instance. Publishing
+  // its own discovery file would replace the independently running pet.
+  if(showOverlay) viewer=await startViewer({ ...local, bridgeFile:undefined, configDir, preferencesFile:local.preferencesFile || path.join(configDir,'preferences.json'), activity });
   else {
     // 桌面窗口模式：Electron 没装好时自动补装，装完再拉窗口。整个过程不阻塞 DSH 启动。
-    void launchDesktopPet({ pluginRoot, configFile, log }).catch(error => log(`[live2d] 桌宠启动失败：${error?.message || error}`));
+    void ensureBody(state,local.autoFetchModel !== false && process.env.DSH_LIVE2D_NO_AUTOFETCH !== '1').then(body => launchDesktopPet({ pluginRoot, configFile, log, env:{...process.env,
+      DSH_R231_MODEL:body, DSH_R231_STATE:state, DSH_R231_FACE:local.modelFile, DSH_R231_CORE:local.coreFile || path.join(state,'live2dcubismcore.min.js')} })).catch(error => log(`[live2d] 桌宠启动失败：${error?.message || error}`));
   }
-  const unsubs=['agent/status','agent/assistant-stream','agent/error'].map(event=>ctx.on(event,p=>activity.receive(event,p)));
+  const dialogue=publishDialogue(local.dialogueFile||path.join(configDir,'r21-dialogue.json'));
+  const companion=publishDialogue(local.companionFile||path.join(configDir,'r22-dialogue.json'),
+    personaLink(ctx,()=>config.allowOnline===true&&ctx.credentials?.resolve(config.credential||local.credential||'DEEPSEEK_API_KEY')));
+  const receive=(event,p)=>{activity.receive(event,p);dialogue.receive(event,p);companion.receive(event,p)};
+  localChat(ctx,receive,companion.ready); localAgent(ctx,companion.ready);
+  const stops=trackStops(ctx);
+  const unsubs=['agent/status','agent/assistant-stream','agent/error'].map(event=>ctx.on(event,p=>receive(event,stops.packet(event,p))));
+  unsubs.push(stops.close);
   let unregister;
   try {
     unregister = ctx.webServer.register({ kind: 'exact', path: '/deepseek-live2d/bootstrap', handler(req, res) {
@@ -98,6 +123,9 @@ export async function apply(ctx, config = {}) {
       const payload=showOverlay?{ url: viewer.url, error: viewer.error, report: viewer.report, overlay:true }:{ overlay:false };
       res.end(req.method === 'HEAD' ? undefined : JSON.stringify(payload));
     } });
-  } catch (e) { unsubs.forEach(fn=>fn());stopBridge();activity.dispose();if(viewer)await viewer.close(); throw e; }
-  ctx.effect(() => () => { clearInterval(balanceTimer);unregister();unsubs.forEach(fn=>fn());stopBridge();activity.dispose();return viewer?.close(); });
+  } catch (e) { unsubs.forEach(fn=>fn());stopBridge();dialogue.close();companion.close();activity.dispose();if(viewer)await viewer.close(); throw e; }
+  ctx.effect(() => () => { clearInterval(balanceTimer);unregister();unsubs.forEach(fn=>fn());stopBridge();dialogue.close();companion.close();activity.dispose();return viewer?.close(); });
 }
+
+
+

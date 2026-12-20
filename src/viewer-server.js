@@ -1,12 +1,13 @@
 import { createServer } from 'node:http';
 import { readFile, realpath, mkdir, writeFile, rename, rm, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { inspectModel } from './model.js';
 import { authoredMotion } from './runtime/authored-motions.mjs';
 import {createPreferences} from './preferences.js';
+import {resolve as activityMode} from './activity-priority.js';
 import {createActivity} from './activity.js';
 
 const require = createRequire(import.meta.url);
@@ -16,10 +17,31 @@ const mime = name => name.endsWith('.json') ? 'application/json; charset=utf-8' 
 export async function startViewer(config) {
   const ownsActivity=!config.activity;if(ownsActivity)config.activity=createActivity();
   const token = randomBytes(24).toString('hex');
+  let lastNativeActivity=0,nativeMode='idle',toolUntil=0;
+  // A legacy host may continue reporting a failed agent for six seconds.
+  // Keep aggregate counts authoritative but follow new streamed replies.
+  let heldCount=null,resumed=false,dialogueMode='idle';
+  // The dialogue publisher flushes every 85 ms. A retry can go from
+  // running to zero before the new finish reason reaches this channel.
+  let retryTimer;
+  function clearRetry(){
+    clearTimeout(retryTimer);
+    retryTimer=undefined;
+  }
+  function waitForFinish(){
+    if(retryTimer)return;
+    retryTimer=setTimeout(()=>{
+      retryTimer=undefined;
+      if(heldCount!==0||!resumed)return;
+      nativeMode=dialogueMode='idle';
+      config.onDialogue?.({mode:'idle',activityOnly:true});
+      config.activity?.ingest?.({mode:'idle',activeCount:0});
+    },170);
+  }
   const bridgeToken = config.bridgeFile ? randomBytes(24).toString('hex') : '';
   const preferences=await createPreferences(config.preferencesFile);
   const streams=new Set();let telemetry=null;
-  let state, failure;
+  let state, portrait, failure;
   try {
     if (!config.modelFile) throw new Error(
       '缺少 Live2D 模型。\n\n' +
@@ -35,6 +57,7 @@ export async function startViewer(config) {
     );
     if (!path.isAbsolute(config.modelFile) || !path.isAbsolute(config.coreFile)) throw new Error('modelFile 和 coreFile 必须使用绝对路径');
     state = await inspectModel(config.modelFile);
+    if (config.portraitFile) portrait = await inspectModel(config.portraitFile);
     config.coreFile = await realpath(config.coreFile);
   } catch (e) {
     // 文件在但读不了（被移走 / 权限）时也给人话，而不是裸 ENOENT。
@@ -44,6 +67,11 @@ export async function startViewer(config) {
   }
   const staticFiles = new Map(['index.html', 'viewer.js', 'style.css', 'cubism-color.js'].map(n => [n, path.join(renderer, n)]));
   // 运行时模块整目录放行：以前是逐个 set，加了新模块忘了登记就会让整个渲染器 import 失败
+  if(config.seatPreview){
+    staticFiles.set('index.html',path.join(renderer,'seat.html'));
+    for(const n of ['settings.html','settings.js'])staticFiles.set(n,path.join(renderer,n));
+  }
+  if(config.a12) config.a12.forEach((file,i)=>staticFiles.set('a12-'+i+'.moc3',file));
   staticFiles.set('runtime/balance.mjs', fileURLToPath(new URL('./balance.mjs', import.meta.url)));
   staticFiles.set('assets/petpat.webp', path.join(renderer, 'assets', 'petpat.webp'));
   {
@@ -66,10 +94,67 @@ export async function startViewer(config) {
         let size = 0; const parts = [];
         for await (const part of req) { size += part.length;         if (size > 2048) { res.writeHead(413).end(); return; } parts.push(part); }
         let input; try { input = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { res.writeHead(400).end(); return; }
-        if (!['idle', 'thinking', 'answering', 'error'].includes(input.mode)) { res.writeHead(400).end(); return; }
+        if (!input || !['idle', 'thinking', 'answering', 'error'].includes(input.mode)) { res.writeHead(400).end(); return; }
+        const activityPacket=Object.hasOwn(input,'activeCount');
+        if(config.nativeDSH){
+          if(activityPacket){
+            const prev=config.activity?.snapshot?.();
+            if(input.mode==='error'){
+              heldCount=Math.max(0,Math.min(99,Number(input.activeCount)||0));
+              if(heldCount>0){
+                clearRetry();
+                if(!prev?.activeCount&&dialogueMode!=='answering')dialogueMode='thinking';
+                resumed=true;
+              }
+              input.mode=activityMode('error',heldCount,dialogueMode,resumed);
+              if(input.mode==='idle'&&['thinking','answering'].includes(dialogueMode)&&
+                 ['thinking','answering'].includes(prev?.mode)){
+                waitForFinish();
+                input.mode=prev.mode;
+              }
+            }else{
+              clearRetry();heldCount=null;resumed=false;
+              if(input.mode==='idle')dialogueMode='idle';
+            }
+            if(input.mode==='thinking'&&(!prev?.connected||prev.mode==='idle'||prev.mode==='error'))
+              config.onDialogue?.({mode:'thinking',mood:'curious'});
+            // A cancelled or silent turn may have no final dialogue packet.
+            // End attention independently of speech, without committing a reply.
+            if(prev?.connected && ['thinking','answering'].includes(prev.mode) &&
+               (input.mode==='error'||(input.mode==='idle'&&Number(input.activeCount)===0))){
+              config.onDialogue?.({mode:input.mode,activityOnly:true});
+            }
+            nativeMode=input.mode;
+            lastNativeActivity=Date.now();
+            // The installed plugin emits 'normal' only during tool argument
+            // streaming. Retain a visible processing gesture, but never defer
+            // a reply, error, deep reasoning or an idle transition.
+            if(input.mode!=='thinking'||input.thinkingPhase==='deep')toolUntil=0;
+            else if(input.thinkingPhase==='normal')toolUntil=lastNativeActivity+3200;
+            else if(lastNativeActivity<toolUntil)input.thinkingPhase='normal';
+          }
+          else if(!input.poll){
+            dialogueMode=nativeMode=input.mode;
+            if(heldCount!==null&&Date.now()-lastNativeActivity<=2200){
+              const prev=config.activity?.snapshot?.();
+              if(dialogueMode==='error')resumed=false;
+              if(dialogueMode==='error'||dialogueMode==='idle')clearRetry();
+              const mode=retryTimer?dialogueMode:activityMode('error',heldCount,dialogueMode,resumed);
+              if(prev?.mode!==mode)config.activity?.ingest?.({mode,activeCount:heldCount});
+            }
+          }
+          // An already running legacy pet may own the activity port. In that
+          // case the dialogue channel still supplies a 1 s polling heartbeat.
+          if(!activityPacket&&Date.now()-lastNativeActivity>2200){
+            const mode=input.poll?nativeMode:input.mode;
+            config.activity?.ingest?.({mode,activeCount:['thinking','answering'].includes(mode)?1:0});
+          }
+        }
+        if(!input.poll&&(!config.multiplex||!activityPacket))config.onDialogue?.(input);
+        if(!config.multiplex||activityPacket)
         config.activity?.ingest?.({ mode: input.mode, thinkingPhase: input.thinkingPhase, activeCount: input.activeCount, balance: input.balance });
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-        res.end(JSON.stringify({ refresh: config.activity?.takeRefresh?.() === true }));
+        res.end(JSON.stringify({ persona:activityPacket?undefined:config.persona?.(), refresh: (!config.multiplex||activityPacket)&&config.activity?.takeRefresh?.() === true }));
         return;
       }
       const base = `/${token}/`;
@@ -100,17 +185,28 @@ export async function startViewer(config) {
       } else if(key==='runtime.json') {
         bytes=JSON.stringify({activity:config.activity?.snapshot()||{mode:'idle'},history:config.activity?.history()||[],telemetry});type='application/json';
       } else if (key === 'status.json') {
-        bytes = JSON.stringify({ ok: !failure, error: failure, ...state?.report }); type = 'application/json; charset=utf-8';
+        bytes = JSON.stringify({ ok: !failure, error: failure, ...(config.a12?{a12:true}:{}), ...(config.nativeA12?{nativeA12:true}:{}), ...state?.report }); type = 'application/json; charset=utf-8';
+      } else if (portrait && key === 'portrait/model.model3.json') {
+        bytes = JSON.stringify(portrait.model); type = mime(key);
       } else if (key === 'model/model.model3.json' && state) {
         bytes = JSON.stringify(state.model); type = 'application/json; charset=utf-8';
-      } else if (key.startsWith('model/generated/') && state) {
-        const motion = authoredMotion(key.slice('model/generated/'.length));
+      } else if ((key.startsWith('model/generated/') || (portrait && key.startsWith('portrait/generated/'))) && state) {
+        const motion = authoredMotion(key.split('/').at(-1));
         if (!motion) { res.writeHead(404).end(); return; }
         bytes = JSON.stringify(motion); type = 'application/json; charset=utf-8';
       } else {
-        const file = key.startsWith('model/') ? state?.allowed.get(key.slice(6)) : staticFiles.get(key);
+        const file = key.startsWith('model/') ? state?.allowed.get(key.slice(6)) : key.startsWith('portrait/') ? portrait?.allowed.get(key.slice(9)) : staticFiles.get(key);
         if (!file) { res.writeHead(404).end(); return; }
         bytes = await readFile(file); type = mime(key);
+        // Only replace verified atlas revisions on this paired RC3 rig.
+        if (portrait && config.seatPreview) {
+          const patch=key==='portrait/大肥鱼.4096/texture_00.png'?['chin','a94e61d0f5a857b0c860b65d6c844b3f7dbb9e0dd53a72c21bc29a544ae48652']:
+            key==='model/model.4096/texture_07.png'?['cast','c466fab9283ed9d38221e8bef59b1331df62833cf1ebeb81d9476f1eb6dc1b3c']:null;
+          if(patch && createHash('sha256').update(bytes).digest('hex')===patch[1]){
+            const local=path.join(path.dirname(config.modelFile),'jaw',patch[0]+'.png');
+            try { bytes=await readFile(local); } catch(e) { if(e.code!=='ENOENT')throw e; }
+          }
+        }
       }
       res.setHeader('Content-Type', type);
       res.end(req.method === 'HEAD' ? undefined : bytes);
@@ -124,5 +220,9 @@ export async function startViewer(config) {
     await writeFile(temporary, JSON.stringify({ port: server.address().port, token: bridgeToken, pid: process.pid }), 'utf8');
     await rename(temporary, config.bridgeFile);
   }
-  return { url: `${origin}/${token}/index.html`, report: state?.report, error: failure, close: async () => {for(const res of streams)res.end();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});await preferences.flush();if(config.bridgeFile)await rm(config.bridgeFile,{force:true});if(ownsActivity)config.activity.dispose();} };
+  const unsubscribeLink=config.multiplex && config.activity?.subscribe?.(state=>{
+    if(state.event==='disconnect'){clearRetry();heldCount=null;resumed=false;lastNativeActivity=toolUntil=0;dialogueMode=nativeMode='idle';config.onDialogue?.({mode:'idle',disconnected:true})}
+  });
+  return { url: `${origin}/${token}/index.html${portrait ? '#fusion' : ''}`, report: state?.report, error: failure, close: async () => {clearRetry();if(unsubscribeLink)unsubscribeLink();for(const res of streams)res.end();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});await preferences.flush();if(config.bridgeFile)await rm(config.bridgeFile,{force:true});if(ownsActivity)config.activity.dispose();} };
 }
+

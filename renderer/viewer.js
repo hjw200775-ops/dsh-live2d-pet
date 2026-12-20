@@ -59,6 +59,8 @@ import { createHeadPat } from './runtime/head-pat.mjs';
     app=new PIXI.Application({view:canvas,backgroundAlpha:0,antialias:true,autoStart:false,resolution:Math.min(devicePixelRatio||1,2),autoDensity:true});
     model=await PIXI.live2d.Live2DModel.from(new URL('model/model.model3.json',location.href).href,{autoUpdate:false,autoInteract:false,motionPreload:'ALL'});
     if(disposed){model.destroy();return;}
+    if(report.nativeA12)(await import('./runtime/a12.mjs')).nativePreview(model.internalModel);
+    if(report.a12)await (await import('./runtime/a12.mjs')).preview(model.internalModel,core);
     const thinkingHandReturns=await loadThinkingHandReturns(new URL('model/model.model3.json',location.href));
     app.stage.addChild(model);model.anchor.set(.5,.5);
     const nativeW=model.width,nativeH=model.height;
@@ -441,8 +443,9 @@ import { createHeadPat } from './runtime/head-pat.mjs';
         paintHeadPat(now);
         // 鼠标跟随完全由 lookFollower 驱动，不再用内置 model.focus（那套是"方向满偏"）
         const busy=paused||appliedMode!=='idle'||motionLocked||gestureLock||windowDrag||headPat.pressing||headPat.engaged;
-        if(busy)window.__idleStill=now;
+        if(busy||idleMotion.busy)window.__idleStill=now;
         else if(!window.__idleStill)window.__idleStill=now;
+        if(!idleMotion.canStartGesture(now/1000))return;
         const groups=idleVarietyGroups(now-(window.__idleStill||now),{mode:appliedMode,locked:motionLocked||gestureLock||headPat.pressing||headPat.engaged,dragging:windowDrag,seed:window.__idleSeed||0});
         if(groups){window.__idleStill=now;window.__idleSeed=(window.__idleSeed||0)+1;void playClickMotions(groups);}
       };
@@ -538,13 +541,15 @@ import { createHeadPat } from './runtime/head-pat.mjs';
       }
     };
     // Physics reads LeanInput and the skirt parameter before the mesh updates, so the targets have to be in place first.
-    let frameLook={},frameThinking={},frameThinkingFace={};
+    let frameLook={},frameThinking={},frameThinkingFace={},frameLegAngle=0;
     const followEnabled=()=>!paused&&!windowDrag&&!motionLocked&&!headPat.engaged&&(appliedMode==='idle'||appliedMode==='thinking');
     attachNaturalOverlay(model.internalModel,()=>{
       const now=performance.now();
-      const idleEnabled=appliedMode==='idle'&&!gestureLock&&!motionLocked&&!windowDrag&&!paused&&!headPat.engaged;
+      const resting=appliedMode==='idle'&&!motionLocked&&!windowDrag&&!paused&&!headPat.engaged&&!headPat.pressing;
+      const idleEnabled=resting&&!gestureLock;
       const point=look.update(now);
-      const values=idleMotion.valueAt(now/1000,idleEnabled,{looking:look.active});
+      const {LEGAngleZ2=0,...values}=idleMotion.valueAt(now/1000,idleEnabled,{looking:look.active,resting});
+      frameLegAngle=(report.a12||report.nativeA12)?0:LEGAngleZ2;
       const blocked=gestureLock||motionLocked||windowDrag||paused;
       const customFace=(wardrobe.eyes&&wardrobe.eyes!=='none')||wardrobe.sweat||wardrobe.darkFace||wardrobe.loadingFace||wardrobe.tears;
       frameThinkingFace=thinkingFace.valueAt(now/1000,appliedMode==='thinking'?currentThinkingPhase:null,blocked||customFace);
@@ -572,6 +577,8 @@ import { createHeadPat } from './runtime/head-pat.mjs';
     model.internalModel.on('beforeModelUpdate',()=>{
       const now=performance.now();
       const coreModel=model.internalModel.coreModel;
+      // The paired-leg channel is written by physics; add the tremor after it runs.
+      if(frameLegAngle)coreModel.addParameterValueById('LEGAngleZ2',frameLegAngle);
       if(appliedMode==='answering')coreModel.setParameterValueById('ParamMouthOpenY',.18+.32*(1+Math.sin(now*.017)));
       applyWardrobe(coreModel);
       // Expression accents live after saveParameters, and never overwrite saved choices.

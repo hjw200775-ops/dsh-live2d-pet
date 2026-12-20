@@ -17,7 +17,7 @@ test('真实渲染器回调跨 Cubism save/update/load 生命周期运行 10 分
   const start = source.indexOf('let frameLook=');
   const end = source.indexOf("if(!report.idle)", start);
   assert.ok(start >= 0 && end > start);
-  const baseline = { AngleX: 2, AngleY: -1, AngleZ: 3, PositionX: 0.1, ParamBreath: 0, ParamEyeLOpen: 0.7, ParamEyeROpen: 0.9 };
+  const baseline = { AngleX: 2, AngleY: -1, AngleZ: 3, PositionX: 0.1, ParamBreath: 0, ParamEyeLOpen: 0.7, ParamEyeROpen: 0.9, LEGAngleZ2: 0 };
   let values = { ...baseline };
   const coreModel = {
     addParameterValueById(id, value) { values[id] = (values[id] || 0) + value; },
@@ -27,7 +27,7 @@ test('真实渲染器回调跨 Cubism save/update/load 生命周期运行 10 分
   const internalModel = Object.assign(new EventEmitter(), { coreModel, updateNaturalMovements() {} });
   let now = 0;
   const context = {
-    model: { internalModel }, performance: { now: () => now }, window: {},
+    report: {}, model: { internalModel }, performance: { now: () => now }, window: {},
     applyWardrobe() {}, appliedMode: 'idle', gestureLock: false, motionLocked: false, windowDrag: false, paused: false,
     thinkingHandReturns:{Movement1:0,Movement3:0,Param41:0},automaticHand:'default',returningAutomaticHand:false,wardrobe:{blush:false,sweat:false},thinkingFace:createThinkingFace(),thinkingMotion: createThinkingMotion(), currentThinkingPhase:'waiting', idleMotion: createIdleMotion({ seed: 42 }), blink: createBlink({ seed: 42 }), breathValue, attachNaturalOverlay,
     look: { active: false, update() { return { x: 0, y: 0 }; } }, lookParameters,
@@ -35,7 +35,7 @@ test('真实渲染器回调跨 Cubism save/update/load 生命周期运行 10 分
     headPat: createHeadPat(),
   };
   runInNewContext(source.slice(start, end), context);
-  let moved = false, blinked = false;
+  let moved = false, blinked = false, shook = false;
   for (let frame = 0; frame < 60 * 60 * 10; frame++) {
     now = frame * 1000 / 60;
     // 和 pixi-live2d-display Cubism4InternalModel.update 一样的事件/存取顺序。
@@ -50,8 +50,10 @@ test('真实渲染器回调跨 Cubism save/update/load 生命周期运行 10 分
     internalModel.emit('beforeModelUpdate');
     assert.equal(values.ParamAngleX, physicsX, '不能在物理之后再次叠加同一头部偏移');
     assert.ok(Math.abs(values.AngleX - baseline.AngleX) <= 3.3 + 1e-6);
-    assert.ok(Math.abs(values.AngleZ - baseline.AngleZ) <= 3.2 + 1e-6);
-    assert.ok(Math.abs(values.PositionX - baseline.PositionX) <= 1.9 + 1e-6);
+    assert.ok(Math.abs(values.AngleZ - baseline.AngleZ) <= 4.2 + 1e-6);
+    assert.ok(Math.abs(values.PositionX - baseline.PositionX) <= 7.4 + 1e-6);
+    assert.ok(Math.abs(values.LEGAngleZ2) <= 3.8 + 1e-6);
+    shook ||= Math.abs(values.LEGAngleZ2) > 0.1;
     moved ||= Math.abs(values.AngleX - baseline.AngleX) > 0.5;
     blinked ||= values.ParamEyeLOpen < baseline.ParamEyeLOpen * 0.1;
     assert.ok(values.ParamEyeLOpen <= baseline.ParamEyeLOpen);
@@ -59,6 +61,7 @@ test('真实渲染器回调跨 Cubism save/update/load 生命周期运行 10 分
   }
   assert.ok(moved);
   assert.ok(blinked);
+  assert.ok(shook, '双腿轻抖应在物理之后写入');
   // Run the installed renderer callbacks through all thinking phases and both exits.
   for(const mode of ['normal','deep','waiting','answering','idle']){
     context.appliedMode=['normal','deep','waiting'].includes(mode)?'thinking':mode;

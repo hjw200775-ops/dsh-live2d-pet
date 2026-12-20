@@ -13,7 +13,12 @@ import { ensureElectronBinary } from '../src/electron-binary.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pluginRoot = path.resolve(here, '..');
-const main = path.join(pluginRoot, 'desktop', 'main.mjs');
+const main = path.join(pluginRoot, 'desktop', 'roam.cjs');
+const {resolveModelConfig} = await import('../src/index.js');
+const {ensureBody} = await import('../src/body.mjs');
+const {configDir,local} = await resolveModelConfig();
+if (!local.modelFile || !local.coreFile) throw Error('Run dsh-live2d-setup and import Cubism Core first');
+const bodyFile = await ensureBody(configDir,local.autoFetchModel !== false && process.env.DSH_LIVE2D_NO_AUTOFETCH !== '1');
 const log = message => console.log(message);
 
 let electron;
@@ -25,7 +30,7 @@ try {
   process.exit(1);
 }
 
-const env = { ...process.env };
+const env = { ...process.env, DSH_R231_STATE:configDir, DSH_R231_FACE:local.modelFile, DSH_R231_CORE:local.coreFile };
 delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(electron, [main], { stdio: 'inherit', cwd: pluginRoot, env });
+const child = spawn(electron, [main,bodyFile,'--personal'], { stdio: 'inherit', cwd: pluginRoot, env });
 child.on('exit', code => process.exit(code ?? 0));

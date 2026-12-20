@@ -83,3 +83,9 @@ export async function saveDesktopPreferences(file, value) {
   await rename(temporary, file);
   return clean;
 }
+
+// remember() stores an integer center. Invert its rounding even for odd widths.
+export function restoreGroundX(anchor,work,width){
+ const x=anchor==null?Math.round(work.x+work.width-198.5-width/2):anchor-Math.round(width/2)
+ return Math.round(Math.max(work.x,Math.min(x,work.x+work.width-width)))
+}

@@ -30,3 +30,13 @@ test('presented intervals drop the first gap and forget samples older than one m
   assert.equal(early.p95, 33);
   assert.deepEqual(pace.snapshot(70000), { count: 0, median: null, p95: null });
 });
+import {deferQuietFrame} from '../src/runtime/frame-pace.mjs';
+test('quiet pacing never skips an active, paused, moving or standard refresh frame',()=>{
+ const idle={mode:'idle'};
+ for(const ms of [6.94,8.33,10])assert.equal(deferQuietFrame(ms,idle,true,false),true);
+ for(const ms of [16,16.67,33,50])assert.equal(deferQuietFrame(ms,idle,true,false),false);
+ for(const d of [{mode:'thinking'},{mode:'answering'},{mode:'error'},{...idle,paused:true},undefined])
+   assert.equal(deferQuietFrame(8,d,true,false),false);
+ assert.equal(deferQuietFrame(8,idle,false,false),false);
+ assert.equal(deferQuietFrame(8,idle,true,true),false);
+});

@@ -2,9 +2,13 @@
 
 DSH（DeepSeek Harness）的 Live2D 桌宠：跟随助手运行状态切换动作与表情。**默认是独立透明桌面窗口**——装完插件重开 DSH，桌宠会自己出现在桌面上，页面里不会再叠浮层。代码 MIT 开源。
 
-> **装完基本不用再折腾**：模型包（约 48 MB）和 Electron 运行时（约 100 MB）都在首次启动时自动下载并校验，只需一次。
+> **装完基本不用再折腾**：模型包（原始模型约 48 MB，RC3 身体约 65 MB）和 Electron 运行时（约 100 MB）都在首次启动时自动下载并校验，只需一次。
 > 唯一要手动的是 **Live2D Cubism Core**：它属 Live2D 专有许可，不能随包分发，请从 [Live2D 官网](https://www.live2d.com/en/sdk/download/web/) 下载 `live2dcubismcore.min.js` 放到 `~/.dsh/live2d/`。
 > 模型 **DeepSeek-chan** 由 [Kamiya Ryoko](https://vgen.co/KAMIYA)（神宫凉子）绘制并免费发布、霓虹猫_NeonNeko 绑定，本仓库已在作者许可下把模型放进 GitHub Release 附件。
+
+## v0.8.0 · RC3 桌宠
+
+Windows 桌面模式加入自主待机、坐姿、换装、触摸反馈和任务气泡，改善袖子和体型 1 的互动。任务跟随 DSH 发出的事件，无指定目录或 TXT 要求。取消反馈取决于宿主是否提供中止事件，未附带修改版 DSH。首次启动请先放好 Core。若关闭自动下载，请将本次 GitHub Release 的 RC3-body-0.8.0.zip 解压至 ~/.dsh/live2d/body-0.8.0/，确保其下有 model/model.model3.json。插件更新后完全退出旧桌宠，再重启 DSH。
 
 ## v0.7.11 · 兼容 DSH 0.3
 
@@ -33,7 +37,7 @@ Windows 上 `dsh` **通常不在 PATH 里**，直接敲会提示"无法识别"�
 ```powershell
 # 假设 DSH 装在 F:\dsh1（换成你自己的安装目录）
 $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.7.11
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.0
 ```
 
 不想用命令行的话，直接在 DSH 的 **设置 → 插件** 里装也行，效果一样。
@@ -42,16 +46,16 @@ $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
 
 ```powershell
 # 推荐：指定版本，避免刚发布时缓存滞后装到旧版
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.7.11
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.0
 
 # 或从 Release 里的 tgz
-& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.7.11.tgz'
+& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.8.0.tgz'
 
 # 或直接从 GitHub 源码装
 & $dsh plugin --profile desktop add github:hjw200775-ops/dsh-live2d-pet
 ```
 
-**0.6.9 起（当前 0.7.11）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
+**0.6.9 起（当前 0.8.0）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
 `Ignored build scripts`，命令正常返回 0，插件管理器才会把这一层挂进 `dsh.profile.bundles`。
 
 > 0.6.8 及更早会返回退出码 1，于是出现"包装了、层没挂上、桌宠永远不出现"的问题——必须手改 bundles 才行。
@@ -85,7 +89,7 @@ npx dsh-live2d-import-core "C:\下载\core解压目录"
 
 **应用 → 退出**（别只关窗口、别只刷新），再启动。首次启动时插件会依次：
 
-1. 自动下载模型包（约 48 MB，校验 sha256 后解压到 `~/.dsh/live2d`）；
+1. 自动下载模型包（原始模型约 48 MB，RC3 身体约 65 MB，校验 sha256 后解压到 `~/.dsh/live2d`）；
 2. 自动下载 Electron 运行时（约 100 MB，解压到 `~/.dsh/live2d/electron/v33.4.11`，多个 profile 共用一份）；
 3. 拉起独立透明桌面窗口。
 

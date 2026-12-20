@@ -11,7 +11,7 @@ import {
 
 test('模型下载地址指向本仓库的 release 附件', () => {
   const url = buildUrl();
-  assert.match(url, /^https:\/\/github\.com\/hjw200775-ops\/dsh-live2d-pet-\/releases\/download\//);
+  assert.match(url, /^https:\/\/github\.com\/hjw200775-ops\/dsh-live2d-pet\/releases\/download\//);
   assert.ok(url.includes(TAG));
   assert.ok(url.endsWith(encodeURIComponent(ASSET)));
 });

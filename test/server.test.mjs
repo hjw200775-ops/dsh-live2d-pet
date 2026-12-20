@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, mkdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { startViewer } from '../src/viewer-server.js';
-import { apply } from '../src/index.js';
+import { applyInState } from '../src/index.js';
 
 test('private viewer serves only model references and generated Idle without editing original', async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'dsh-live2d-test-'));
@@ -16,7 +16,7 @@ test('private viewer serves only model references and generated Idle without edi
     writeFile(path.join(root,'texture.png'), 'test texture'), writeFile(path.join(root,'secret.txt'), 'DO NOT SERVE'),
     writeFile(path.join(root,'core.js'),'// test only'), writeFile(path.join(root,'Animation/IDLE.motion3.json'), '{}')
   ]);
-  const config = {modelFile:path.join(root,'test.model3.json'),coreFile:path.join(root,'core.js')};
+  const config = {overlay:true,modelFile:path.join(root,'test.model3.json'),coreFile:path.join(root,'core.js')};
   const viewer = await startViewer(config);
   t.after(() => viewer.close());
   const base = new URL('.',viewer.url);
@@ -44,13 +44,19 @@ test('private viewer serves only model references and generated Idle without edi
   assert.equal((await fetch(new URL('%zz',base))).status,400);
 
   let route, cleanup, unregistered = false;
-  await apply({on(){return()=>{};},webServer:{register(r){route=r; return ()=>{unregistered=true};}},effect(fn){cleanup=fn();}},config);
+  const discovery=path.join(root,'r22-dialogue.json');
+  const sentinel=JSON.stringify({owner:'other desktop'});
+  await writeFile(discovery,sentinel);
+  await applyInState({on(){return()=>{};},webServer:{register(r){route=r; return ()=>{unregistered=true};}},effect(fn){cleanup=fn();}},config,root);
+  assert.equal(await readFile(discovery,'utf8'),sentinel);
+  t.after(()=>cleanup());
   const headers = {};
   let payload;
   route.handler({method:'GET'}, {setHeader(k,v){headers[k]=v;},end(b){payload=JSON.parse(b);}});
   assert.equal(new URL(payload.url).hostname,'127.0.0.1');
   assert.equal(route.path,'/deepseek-live2d/bootstrap');
-  await cleanup(); assert.equal(unregistered,true);
+  await cleanup(); cleanup=()=>{}; assert.equal(unregistered,true);
+  assert.equal(await readFile(discovery,'utf8'),sentinel);
   await assert.rejects(fetch(payload.url));
 });
 
@@ -94,3 +100,4 @@ test('渲染器 import 的每个 runtime 模块都必须能取到', async t => {
     assert.ok(body.length > 0, `${name} 是空的`);
   }
 });
+

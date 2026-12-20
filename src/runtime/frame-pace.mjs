@@ -36,3 +36,9 @@ export function createFramePace({ idleMs = 33, activeMs = 16, sampleWindowMs = 6
     },
   };
 }
+
+// Skip only redundant high-refresh idle draws. Keep the previous rendered
+// timestamp so simulation time includes skipped callbacks.
+export function deferQuietFrame(ms,desktop,stationary,active){
+  return ms>=0 && ms<15.5 && desktop?.mode==='idle' && !desktop.paused && stationary && !active;
+}

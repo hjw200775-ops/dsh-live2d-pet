@@ -36,13 +36,13 @@ export function createActivity({errorHoldMs = 6000} = {}) {
     } else if(event==='agent/error') { s.running=false;s.error=Date.now()+errorHoldMs; }
     else if(event==='agent/assistant-stream') {
       const f=p.frame;
-      if(f?.type==='start'){s.running=true;s.mode='thinking';s.phase='waiting';s.error=0;}
+      if(f?.type==='start'){s.running=true;s.mode='thinking';if(s.phase!=='normal')s.phase='waiting';s.error=0;}
       if(f?.type==='chunk') {
         const c=f.chunk;
         if(c?.type==='reasoning-delta' || c?.type==='tool-call-delta'){s.running=true;s.mode='thinking';s.phase=c.type==='reasoning-delta'?'deep':'normal';}
-        if(c?.type==='text-delta' && c.text){s.running=true;s.mode='answering';}
+        if(c?.type==='text-delta' && c.text){s.running=true;s.mode='answering';s.phase=null;}
         if(c?.type==='finish' && c.reason?.kind==='error'){s.error=Date.now()+errorHoldMs;s.running=false;}
-        if(c?.type==='finish' && c.reason?.kind!=='error' && s.mode!=='answering') s.phase='waiting';
+        if(c?.type==='finish' && c.reason?.kind!=='error' && s.mode!=='answering' && c.reason?.kind!=='tool-calls') s.phase='waiting';
         // A normal stream end is not a turn end: tool steps can follow it.
       }
     }
@@ -80,3 +80,4 @@ export function createDesktopLink({staleMs=3000}={}) {
     dispose(){clearTimeout(timer);listeners.clear();}
   };
 }
+
