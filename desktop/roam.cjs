@@ -787,6 +787,6 @@ app.whenReady().then(async()=>{
  globalShortcut.register('Ctrl+Alt+H',hide);
  }
  const suffix=(grabbing?'-grab':'')+(wrist?'-wrist':'')+(joint?'-joint':'')+(guard?'-contact':'')+(fine?'-locks':'')+(detailed?'-detail':'')+(refined?'-refined':'')+(social?'-social':'')+(expressive?'-expressive':'')+(personal?'-personal':'')+(desk?.voiceEnabled?'-voice':'')+(qa&&refined?'-measure':'');
- if(wardrobe)await wardrobe.boot(pet,server.url,suffix);else await pet.loadURL(server.url+suffix);
+ if(wardrobe)await wardrobe.boot(pet,server.url,suffix,server.coatURL);else await pet.loadURL(server.url+suffix);
 }).catch(e=>{recordLaunch('startup-failed');log(e.stack);console.error(e);app.quit()});
 app.on('before-quit',()=>{flushSamples();desk?.close();companion?.close();clearInterval(timer);watch?.kill();globalShortcut.unregisterAll();tray?.destroy();server?.close()});

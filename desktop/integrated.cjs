@@ -23,14 +23,18 @@ async function setup(dir,qa,native=false){
  let motion={id:0},loaded=false,autonomy=saved.autonomy!==false,voice=saved.voiceOptIn===true&&saved.voice===true,bubbles=saved.bubbles!==false,online=false
  const { createLookOptions } = await import("./look-options.mjs");
  let availability = 'off', desired = saved.theme === 'festive' ? 'festive' : 'original'
- let pending = false, stopped = false
+ let pending = false, restoreStock = false, stopped = false
  function syncWardrobe(){
    if(stopped||!pending||!lookOptions.state.ready||lookOptions.state.busy)return
    pending=false
-   const appearance=availability==='ready'?desired:'original'
-   if(lookOptions.look.appearance!==appearance)void lookOptions.choose({shape:lookOptions.look.shape,appearance},true)
+   const appearance=restoreStock||availability!=='ready'?'original':desired
+   restoreStock=false
+   if(lookOptions.look.appearance===appearance)return
+   if(appearance==='original'&&availability==='ready'&&desired==='festive')pending=true
+   void lookOptions.choose({shape:lookOptions.look.shape,appearance},true)
  }
  function setWardrobe(value){
+   if(availability==='ready'&&value!=='ready')restoreStock=true
    availability=value
    pending=true
    send()

@@ -168,7 +168,11 @@ export async function startViewer(config) {
         res.end(JSON.stringify({ persona:activityPacket?undefined:config.persona?.(), refresh: (!config.multiplex||activityPacket)&&config.activity?.takeRefresh?.() === true }));
         return;
       }
-      const base = `/${token}/`;
+      const lease = config.wardrobe?.lease;
+      const coatBase = lease && config.wardrobeDir && `/${lease.token}/`;
+      const festive = config.festiveBody === true || Boolean(coatBase && url.pathname.startsWith(coatBase));
+      if (festive && (!lease || lease.controller.signal.aborted)) { res.writeHead(404).end(); return; }
+      const base = festive && !config.festiveBody ? coatBase : `/${token}/`;
       if (!url.pathname.startsWith(base)) { res.writeHead(404).end(); return; }
       const key = decodeURIComponent(url.pathname.slice(base.length));
       if(req.method==='POST' && ['preferences.json','telemetry.json'].includes(key)) {
@@ -185,7 +189,7 @@ export async function startViewer(config) {
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('Cache-Control', 'no-store');
       let bytes, type;
-      const binding = config.wardrobe?.ready && config.wardrobe.resource(key, config.festiveBody);
+      const binding = festive && config.wardrobe?.ready && config.wardrobe.resource(key, config.festiveBody);
       if (binding) {
         res.setHeader('Content-Type', mime(key));
         res.end(req.method === 'HEAD' ? undefined : binding);
@@ -203,11 +207,11 @@ export async function startViewer(config) {
         bytes=JSON.stringify({activity:config.activity?.snapshot()||{mode:'idle'},history:config.activity?.history()||[],telemetry});type='application/json';
       } else if (key === 'status.json') {
         bytes = JSON.stringify({ ok: !failure, error: failure, ...(config.a12?{a12:true}:{}), ...(config.nativeA12?{nativeA12:true}:{}), ...state?.report }); type = 'application/json; charset=utf-8';
-      } else if (outfits.has(key)) {
+      } else if (festive && outfits.has(key)) {
         const rel = outfits.get(key);
         if (!config.wardrobe?.ready) { res.writeHead(404).end(); return; }
         bytes = await readFile(path.join(config.wardrobeDir, rel));
-        if (!validAsset(rel, bytes)) {
+        if (config.wardrobe.lease !== lease || !validAsset(rel, bytes)) {
           res.writeHead(404).end(); return;
         }
         type = mime(key);
@@ -225,7 +229,7 @@ export async function startViewer(config) {
         bytes = await readFile(file); type = mime(key);
         if (config.festiveBody && key.startsWith('model/')) {
           const rel = 'elder/sdk/' + key.slice(6);
-          if (!validAsset(rel, bytes)) {
+          if (config.wardrobe.lease !== lease || !validAsset(rel, bytes)) {
             res.writeHead(404).end(); return;
           }
         }
@@ -254,5 +258,9 @@ export async function startViewer(config) {
   const unsubscribeLink=config.multiplex && config.activity?.subscribe?.(state=>{
     if(state.event==='disconnect'){clearRetry();heldCount=null;resumed=false;lastNativeActivity=toolUntil=0;dialogueMode=nativeMode='idle';config.onDialogue?.({mode:'idle',disconnected:true})}
   });
-  return { url: `${origin}/${token}/index.html${portrait ? '#fusion' : ''}`, report: state?.report, error: failure, close: async () => {clearRetry();if(unsubscribeLink)unsubscribeLink();for(const res of streams)res.end();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});await preferences.flush();if(config.bridgeFile)await rm(config.bridgeFile,{force:true});if(ownsActivity)config.activity.dispose();} };
+  const viewerURL = token => `${origin}/${token}/index.html${portrait ? '#fusion' : ''}`;
+  return { url: viewerURL(token), coatURL: () => {
+    const lease = config.wardrobe?.lease;
+    return config.wardrobeDir && lease ? viewerURL(lease.token) : undefined;
+  }, report: state?.report, error: failure, close: async () => {clearRetry();if(unsubscribeLink)unsubscribeLink();for(const res of streams)res.end();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});await preferences.flush();if(config.bridgeFile)await rm(config.bridgeFile,{force:true});if(ownsActivity)config.activity.dispose();} };
 }

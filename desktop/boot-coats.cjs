@@ -1,5 +1,6 @@
 'use strict';
 const path = require('node:path');
+const {randomBytes} = require('node:crypto');
 const {verifyWardrobe} = require('./wardrobe-integrity.cjs');
 const {readRuntime} = require('./wardrobe-runtime.cjs');
 const navigate = require('./navigate.cjs');
@@ -8,9 +9,15 @@ const navigate = require('./navigate.cjs');
 // preferences. The standalone pet can outlive a host or survive an HMR swap.
 function createGate({root, desk, onRevoke, ttl = 6000}) {
   let status = 'off', live = false, timer, closed = false;
-  let local;
+  let local, lease;
   function set(next) {
-    if (next !== 'ready') local = undefined;
+    if (next !== 'ready') {
+      local = undefined;
+      lease?.controller.abort();
+      lease = undefined;
+    } else if (!lease) {
+      lease = {token: randomBytes(24).toString('hex'), controller: new AbortController()};
+    }
     if (status === next) return;
     status = next;
     desk.setWardrobe(next);
@@ -33,8 +40,9 @@ function createGate({root, desk, onRevoke, ttl = 6000}) {
   }
   return {
     resource(key, elder) { return local?.(key, elder); },
+    get lease() { return lease; },
     pulse, check, get ready() { return status === 'ready'; },
-    close() { closed = true; local = undefined; live = false; clearTimeout(timer); status = 'off'; }
+    close() { closed = true; live = false; clearTimeout(timer); set('off'); }
   };
 }
 
@@ -69,9 +77,10 @@ function createWardrobe({app, desk, ipcMain, stateDir, coreFile, portraitFile}) 
   }
   return {
     root, gate,
-    boot(pet, stockURL, suffix) {
+    boot(pet, stockURL, suffix, getCoatURL) {
       return navigate({pet, desk, ipcMain, stockURL, suffix, preflight,
-        getAltURL: () => viewer?.url});
+        getAltURL: () => viewer?.url, getCoatURL,
+        getLease: () => gate.lease});
     }
   };
 }
