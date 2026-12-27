@@ -1,3 +1,4 @@
+import {bindSecondaryMotion} from './secondary-binding.mjs';
 import {prepareAtlases} from './atlas-upload.mjs';
 import {orderById} from './base-layers.mjs';
 import {tapLayers} from './tap-layers.mjs';
@@ -89,6 +90,18 @@ export async function fuse(body,getPose,grabbing=false){
      if(ids.has(id))core.setParameterValueById(id,value);
    }
  });
+ const earCore=core, earParameters=earCore._model?.parameters;
+ const earSway=bindSecondaryMotion({
+   ids:Array.from(earParameters?.ids||[]),
+   minimumValues:Array.from(earParameters?.minimumValues||[]),
+   maximumValues:Array.from(earParameters?.maximumValues||[]),
+   read:index=>earCore.getParameterValueByIndex(index),
+   write:(index,value)=>earCore.setParameterValueByIndex(index,value),
+   drivers:[['ParamBodyAngleY',.10],['ParamAngleZ',.065]],
+   channels:[['LEar1',.16],['LEar2',.40],['LEar3',.75],['REar1',-.16],['REar2',-.40],['REar3',-.75]],
+ });
+ const reduceEarMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ internal.on('beforeModelUpdate',()=>earSway(performance.now(),reduceEarMotion.matches));
  const draw=body._render.bind(body);
  body._render=renderer=>{
    body.tapLayers?.reset(renderer);

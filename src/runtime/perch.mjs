@@ -1,4 +1,5 @@
 import {syncCaptionPriority} from './caption-priority.mjs';
+import {finishActivePointer} from './pointer-release.mjs';
 import {deferQuietFrame} from './frame-pace.mjs';
 import {installSwayArc} from './sway-arc.mjs';
 
@@ -96,7 +97,7 @@ export function runPerch(core,model,app,width,height,seatPose,ease,setPose){
  document.body.style.background='transparent';
  let state='ground',progress=0,bounce=0,elapsed=0,previous=performance.now();
  let tapPress;
- let misses=0,pointer,pressId=0,drag=false,hit=false,peek=0,shift=0,grip=0,velocity=0,sway=0;
+ let misses=0,pointer,pressId=0,drag=false,dragPointerId=null,hit=false,peek=0,shift=0,grip=0,velocity=0,sway=0;
  const fit=clothing?retarget(core,model.portraitCore,model):null;
  const roam=!!window.perch.hold,advanced=core._model.parameters.ids.includes('ParamLiftArmL'),spring=inertia();let vertical=0;
  const touch=connected&&window.perch.pat?caress():null;
@@ -224,6 +225,13 @@ export function runPerch(core,model,app,width,height,seatPose,ease,setPose){
        return;
      }
      checkRecall(e);checkTouch(performance.now(),e)});
+   function endWindowDrag(e) {
+     const result = finishActivePointer(dragPointerId, e);
+     if (result === "ignore") return;
+     drag = false;
+     dragPointerId = null;
+     window.perch.hold(false, result === "release" && connected ? releaseContact() : null);
+   }
    const up=e=>{
      if(e.type==='pointerup'&&e.button!==0)return;
      if(tapPress){
@@ -250,14 +258,16 @@ export function runPerch(core,model,app,width,height,seatPose,ease,setPose){
        if(e.type==='pointerup')checkTouch(now,e);
        if(pressed)return finishTouch(now,e.type!=='pointerup');
      }
-     if(drag||state==='hold'){drag=false;window.perch.hold(false,e.type==='pointerup'&&connected?releaseContact():null)}
+     endWindowDrag(e);
    };
    window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+   window.addEventListener('blur',endWindowDrag);
    window.addEventListener('lostpointercapture',e=>{
      if(tapPress?.down.pointerId===e.pointerId){tapPress=null;hit=null}
      if(seatPress?.down.pointerId===e.pointerId)endSeatPress();
      if(recalling?.pointerId===e.pointerId)recalling=null;
      if(pressed?.down.pointerId===e.pointerId)finishTouch(performance.now(),true);
+     endWindowDrag(e);
    });
  }
  function beginDrag(e,prepared,unfold=0){
@@ -323,7 +333,7 @@ export function runPerch(core,model,app,width,height,seatPose,ease,setPose){
          matrix.ty+=(anchor.y-current.y)*pinWeight;
        };
      }
-     drag=true;window.perch.hold(model.joints?{pressId:++pressId,unfold,x:e.clientX-110,y:e.clientY,carry:shiftRoom,fromPat:!!prepared}:true);
+     dragPointerId=e.pointerId;drag=true;window.perch.hold(model.joints?{pressId:++pressId,unfold,x:e.clientX-110,y:e.clientY,carry:shiftRoom,fromPat:!!prepared}:true);
      try{e.target.setPointerCapture(e.pointerId)}catch{}
  }
  window.perch.listen(v=>{
@@ -366,7 +376,7 @@ export function runPerch(core,model,app,width,height,seatPose,ease,setPose){
    edgeSide=v.edgeSide||0;
    if(!edgeSide)recalling=null;
    pointer=v.pointer;peek=v.peek||0;velocity=v.vx||0;vertical=v.vy||0;
-   if(state==='hold'&&v.state!=='hold'){drag=false;hit=null}
+   if(state==='hold'&&v.state!=='hold'){drag=false;dragPointerId=null;hit=null}
    if(tapPress&&state!==v.state){tapPress=null;hit=null}
    if(seatPress&&v.state!=='sit')endSeatPress();
    if(pressed&&state!==v.state)finishTouch(performance.now(),true);

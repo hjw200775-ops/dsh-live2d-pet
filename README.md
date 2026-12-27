@@ -6,19 +6,23 @@ DSH（DeepSeek Harness）的 Live2D 桌宠：跟随助手运行状态切换动�
 > 唯一要手动的是 **Live2D Cubism Core**：它属 Live2D 专有许可，不能随包分发，请从 [Live2D 官网](https://www.live2d.com/en/sdk/download/web/) 下载 `live2dcubismcore.min.js` 放到 `~/.dsh/live2d/`。
 > 模型 **DeepSeek-chan** 由 [Kamiya Ryoko](https://vgen.co/KAMIYA)（神宫凉子）绘制并免费发布、霓虹猫_NeonNeko 绑定，本仓库已在作者许可下把模型放进 GitHub Release 附件。
 
-## v0.8.2 · Windows 更新修复
+## v0.8.3 · 更新与桌宠交互
 
-**首次升级前，请右键系统托盘里的桌宠图标并选择退出，再完全退出 DSH（包括托盘）。** 旧版桌宠可能独立常驻，即使关掉 DSH 窗口也仍会占用插件目录。请在插件目录外执行下方安装命令。无需删除模型、配置或存档，升级后重新启动 DSH 即可。
+**从 npm 包名安装的用户**可以在 DSH 的「插件」→「已安装」里找到 dsh-deepseek-live2d，检查版本并点击「更新」。如果 DSH 提示重启，请按提示操作。更新沿用原有的模型、Cubism Core 和个人设置。新版本显示时间取决于 DSH 使用的 registry。
 
-本次调整了 DSH 自动启动及手动启动时的工作目录，减少 pnpm 替换目录时的 ERR_PNPM_EPERM。沿用 v0.8.0 模型及默认静音设置。可运行 npx dsh-live2d-doctor 查看桌宠进程提示。检测仅参考本机登记的进程，不会结束任何程序，也无法排除其他应用占用。若仍报错，请关闭指向插件目录的终端，重启电脑后先更新，再启动桌宠，并检查目录写权限。
+**以前从 Git、压缩包或本地文件夹安装的用户**，请先核对安装来源。如果没有在线更新入口，请先备份个人数据，在插件管理器中移除旧来源并保留数据，再按包名安装。若宿主无法保留数据或不支持按包名安装，请先停止迁移。无需编辑 profile 或锁文件。
+
+**旧版占用提示**　v0.8.0 和 v0.8.1 运行中的桌宠可能占用安装目录。如果替换文件时遇到 ERR_PNPM_EPERM，请用桌宠托盘菜单正常退出，再从 DSH 重试。新版只能在加载后交接旧进程，无法提前解除旧版文件锁。
+
+本版修复鼠标捕获丢失后的拖动状态，缓和袖口和手臂抖动，为支持的耳部参数增加随动。继续使用原版模型和原有换装选项。包内不含节日服饰、模型、Core 或音轨。
 
 ## v0.8.1 · 默认关闭系统朗读
 
-新安装和从 0.8.0 升级后，系统朗读均默认关闭，保留文字气泡和自主活动设置。如需使用 Windows 合成语音，可右键托盘图标，勾选「中文语音朗读」。更新后请退出旧桌宠并重新启动。模型沿用 v0.8.0。
+新安装和从 0.8.0 升级后，系统朗读均默认关闭，保留文字气泡和自主活动设置。如需使用 Windows 合成语音，可右键托盘图标，勾选「中文语音朗读」。模型沿用 v0.8.0。
 
 ## v0.8.0 · RC3 桌宠
 
-Windows 桌面模式加入自主待机、坐姿、换装、触摸反馈和任务气泡，改善袖子和体型 1 的互动。任务跟随 DSH 发出的事件，无指定目录或 TXT 要求。取消反馈取决于宿主是否提供中止事件，未附带修改版 DSH。首次启动请先放好 Core。若关闭自动下载，请将v0.8.0 GitHub Release 的 RC3-body-0.8.0.zip 解压至 ~/.dsh/live2d/body-0.8.0/，确保其下有 model/model.model3.json。插件更新后完全退出旧桌宠，再重启 DSH。
+Windows 桌面模式加入自主待机、坐姿、换装、触摸反馈和任务气泡，改善袖子和体型 1 的互动。任务跟随 DSH 发出的事件，无指定目录或 TXT 要求。取消反馈取决于宿主是否提供中止事件，未附带修改版 DSH。首次启动请先放好 Core。若关闭自动下载，请将v0.8.0 GitHub Release 的 RC3-body-0.8.0.zip 解压至 ~/.dsh/live2d/body-0.8.0/，确保其下有 model/model.model3.json。
 
 ## v0.7.11 · 兼容 DSH 0.3
 
@@ -38,7 +42,7 @@ Windows 桌面模式加入自主待机、坐姿、换装、触摸反馈和任务
 状态来自宿主的 `agent/status`、`agent/assistant-stream`、`agent/error`，不抓聊天 DOM、不猜输出文字。
 多回合并行时按「错误 > 正在回答 > 正在思考 > 待机」聚合。嘴部是示意动画，不是音频口型同步。
 
-## 安装
+## 首次安装与手动安装
 
 ### 0. 先找到 `dsh` 命令
 
@@ -47,25 +51,25 @@ Windows 上 `dsh` **通常不在 PATH 里**，直接敲会提示"无法识别"�
 ```powershell
 # 假设 DSH 装在 F:\dsh1（换成你自己的安装目录）
 $dsh = "F:\dsh1\resources\runtime\cli\bin\dsh.cmd"
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.2
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.3
 ```
 
-不想用命令行的话，直接在 DSH 的 **设置 → 插件** 里装也行，效果一样。
+日常在线更新请使用上方的插件管理器入口。以下命令仅供手动安装。
 
 ### 1. 装插件
 
 ```powershell
 # 推荐：指定版本，避免刚发布时缓存滞后装到旧版
-& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.2
+& $dsh plugin --profile desktop add dsh-deepseek-live2d@0.8.3
 
 # 或从 Release 里的 tgz
-& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.8.2.tgz'
+& $dsh plugin --profile desktop add '<绝对路径>\dsh-deepseek-live2d-0.8.3.tgz'
 
 # 或直接从 GitHub 源码装
 & $dsh plugin --profile desktop add github:hjw200775-ops/dsh-live2d-pet
 ```
 
-**0.6.9 起（当前 0.8.2）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
+**0.6.9 起（当前 0.8.3）安装是干净的：** 依赖里不再有 `electron`，也没有 `postinstall`，所以不会出现
 `Ignored build scripts`，命令正常返回 0，插件管理器才会把这一层挂进 `dsh.profile.bundles`。
 
 > 0.6.8 及更早会返回退出码 1，于是出现"包装了、层没挂上、桌宠永远不出现"的问题——必须手改 bundles 才行。

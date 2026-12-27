@@ -15,6 +15,7 @@ import { createIdleMotion } from './runtime/idle-motion.mjs';
 import { createBlink } from './runtime/blink.mjs';
 import { attachNaturalOverlay } from './runtime/natural-overlay.mjs';
 import { createHeadPat } from './runtime/head-pat.mjs';
+import { bindSecondaryMotion } from './runtime/secondary-binding.mjs';
 (async () => {
   const status=document.getElementById('status'),canvas=document.getElementById('canvas'),badge=document.getElementById('activity');
   let app,model,observer,raf=0,saveTimer,hideTimer,paceTimer=0,hostExitTimer=0,eventSource,telemetryTimer,disposed=false,paused=false,externallyHidden=false,preferencesLoaded=false;
@@ -64,6 +65,17 @@ import { createHeadPat } from './runtime/head-pat.mjs';
     const thinkingHandReturns=await loadThinkingHandReturns(new URL('model/model.model3.json',location.href));
     app.stage.addChild(model);model.anchor.set(.5,.5);
     const nativeW=model.width,nativeH=model.height;
+    const earCore=model.internalModel.coreModel, earParameters=earCore._model?.parameters;
+    const earSway=bindSecondaryMotion({
+      ids:Array.from(earParameters?.ids||[]),
+      minimumValues:Array.from(earParameters?.minimumValues||[]),
+      maximumValues:Array.from(earParameters?.maximumValues||[]),
+      read:index=>earCore.getParameterValueByIndex(index),
+      write:(index,value)=>earCore.setParameterValueByIndex(index,value),
+      drivers:[['ParamBodyAngleY',.10],['ParamAngleZ',.065]],
+      channels:[['LEar1',.16],['LEar2',.40],['LEar3',.75],['REar1',-.16],['REar2',-.40],['REar3',-.75]],
+    });
+    const reduceEarMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
     const desktopApi=window.dshDesktop||null;
     let mouseFollow=normalizeMouseFollow();
     const notePointer=(pointerX,pointerY,now)=>{
@@ -624,6 +636,7 @@ import { createHeadPat } from './runtime/head-pat.mjs';
       }
     });
     if(!report.idle)throw new Error('缺少 Idle 动作');
+    model.internalModel.on('beforeModelUpdate',()=>earSway(performance.now(),reduceEarMotion.matches));
     const seed=Math.floor(Math.random()*4294967296);
     const idleMotion=createIdleMotion({seed});
     const thinkingFace=createThinkingFace({seed:seed+4});

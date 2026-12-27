@@ -6,6 +6,25 @@ const height=(v,i)=>3848.5-unit*v[i+1];
 const bin=y=>Math.floor((y-1600)/90);
 const count=34;
 
+// A vertex entering a neighbouring skirt band can change the measured gap
+// in one frame. Smooth just that correction, never the authored arm pose.
+export function armClearance(side, target, seconds) {
+ const next = Number.isFinite(target) ? Math.max(0, Math.min(110, target)) : 0;
+ if (!side.ready) {
+   side.ready = true;
+   return side.offset = next;
+ }
+ const dt = Number.isFinite(seconds) ? Math.max(0, Math.min(.05, seconds)) : 1/60;
+ const delta = next - side.offset;
+ if (next !== 0 && Math.abs(delta) <= 1.5) return side.offset;
+ const outward = delta > 0;
+ const rate = outward ? 380 : 155;
+ const eased = Math.abs(delta) * -Math.expm1(-dt / (outward ? .07 : .115));
+ side.offset += Math.sign(delta) * Math.min(eased, rate * dt);
+ if (next === 0 && side.offset < .02 && side.offset <= rate * dt) side.offset = 0;
+ return side.offset;
+}
+
 // Sample both sides of a horizontal strip. Retain separate profiles for
 // the fingertips, sleeve and dress instead of one head-sized collider.
 function profile(){
@@ -77,7 +96,10 @@ export function locks(body,head,detailed=false,refined=false,clothing=null){
    for(const side of sides){
      const {dress,hand,sleeve,sign}=side;
      dress.reset();hand.reset();sleeve.reset();
-     if(!clothing?.profile(dress,sign)){
+     const short = Boolean(clothing?.profile(dress,sign));
+     // Changing the actual skirt invalidates the previous clearance geometry.
+     if (short !== side.short) { side.ready = false; side.short = short; }
+     if(!short){
        for(const i of skirts)if(d.opacities[i]>.02)dress.add(read(i),sign);
      }
      for(const item of side.limbs){
@@ -86,7 +108,7 @@ export function locks(body,head,detailed=false,refined=false,clothing=null){
      }
      const gap=Math.min(dress.clearance(hand),dress.clearance(sleeve)+32);
      // Allow the cloth to pass behind the forearm at the waist.
-     side.offset=110*smooth((48-gap)/170);
+     armClearance(side,110*smooth((48-gap)/170),dt);
      if(side.offset){
        hand.reset();sleeve.reset();
        for(const item of side.limbs)if(d.opacities[item.i]>.02)

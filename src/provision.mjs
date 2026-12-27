@@ -166,12 +166,17 @@ export async function prepareAssets({ pluginRoot, configDir, local = {}, config 
 }
 
 /** 只负责「Electron 就绪 + 拉起窗口」，供插件启动和 CLI 共用。 */
-export async function launchDesktopPet({ pluginRoot, configFile, env = process.env, log = () => {}, deps = {} }) {
+export async function launchDesktopPet({ pluginRoot, configFile, env = process.env, log = () => {}, deps = {}, signal, beforeLaunch }) {
+  if (signal?.aborted) return { started: false, reason: 'cancelled' };
   const electron = await ensureElectron({ pluginRoot, env, log, deps: deps.electron || {} });
+  if (signal?.aborted) return { started: false, reason: 'cancelled' };
   if (!electron.ready) {
     log(`[live2d] Electron 运行时不可用（${electron.reason}），桌宠窗口无法打开。`);
     return { started: false, reason: electron.reason, electron };
   }
+  if (beforeLaunch) await beforeLaunch();
+  // Keep this final guard and the synchronous spawn in the same turn.
+  if (signal?.aborted) return { started: false, reason: 'cancelled' };
   const launch = deps.startDesktopPet || startDesktopPet;
   const launched = launch({ pluginRoot, configFile, env, electron: electron.electron, ...(deps.spawnProcess ? { spawnProcess: deps.spawnProcess } : {}) });
   if (launched.started) log('[live2d] 桌宠窗口已拉起。');
