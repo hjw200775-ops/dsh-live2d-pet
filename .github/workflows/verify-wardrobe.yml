@@ -1,0 +1,21 @@
+name: Verify public Christmas wardrobe ZIP
+on:
+  push:
+    branches:
+      - release-v084-exact
+permissions: {}
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify anonymous download
+        run: |
+          set -euo pipefail
+          url=https://github.com/hjw200775-ops/dsh-live2d-pet/releases/download/v0.8.4/DeepSeek-chan_Christmas-Wardrobe_for_DSH-v0.8.4.zip
+          curl --fail --location --silent --show-error --max-time 100 "$url" -o wardrobe.zip
+          curl --fail --location --silent --show-error --max-time 15 "$url.sha256" -o wardrobe.sha256
+          test "$(wc -c < wardrobe.zip)" -eq 72922539
+          test "$(cut -d ' ' -f 1 wardrobe.sha256)" = e83197ff97b5b9af4924adbf9205b98656862d349857ea38b93fe76229de4460
+          echo 'e83197ff97b5b9af4924adbf9205b98656862d349857ea38b93fe76229de4460  wardrobe.zip' | sha256sum -c -
+          echo 'Public size 72922539 bytes'
