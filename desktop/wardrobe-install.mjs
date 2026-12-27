@@ -217,6 +217,12 @@ export function createWardrobeInstaller({root, notify, isEnabled, fetchImpl}) {
       active = install(signal).finally(()=>{active=undefined;controller=undefined;});
       return active;
     },
-    cancel() { controller?.abort(); }
+    get active() { return active !== undefined; },
+    cancel() { controller?.abort(); },
+    async cancelAndWait() {
+      const pending = active;
+      controller?.abort();
+      await pending;
+    }
   };
 }

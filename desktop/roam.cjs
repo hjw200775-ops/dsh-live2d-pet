@@ -57,9 +57,11 @@ function publishDrawState(rendered,attempt=0){
   else recordLaunch('status-write-failed '+err.code)
  }
 }
+let wardrobe;
 if(nativeDSH){
  recordLaunch('starting')
  app.on('before-quit',()=>{
+  if(wardrobe?.quit.waiting)return;
   nativeClosing=true
   clearTimeout(statusRetry)
   recordLaunch(drawn?'quit':'quit-before-frame')
@@ -679,7 +681,7 @@ app.whenReady().then(async()=>{
      send:value=>{if(pet&&!pet.isDestroyed())pet.webContents.send('voice',value)}});
    ipcMain.on('voice-ended',(_,id)=>companion.ended(id));
  }
- const wardrobe=personal&&!qa?await require('./boot-coats.cjs').createWardrobe({
+ wardrobe=personal&&!qa?await require('./boot-coats.cjs').createWardrobe({
    app, desk, ipcMain, stateDir, portraitFile,
    coreFile:process.env.DSH_R231_CORE||path.join(app.getPath('home'),'.dsh/live2d/live2dcubismcore.min.js')
  }):null
@@ -789,4 +791,4 @@ app.whenReady().then(async()=>{
  const suffix=(grabbing?'-grab':'')+(wrist?'-wrist':'')+(joint?'-joint':'')+(guard?'-contact':'')+(fine?'-locks':'')+(detailed?'-detail':'')+(refined?'-refined':'')+(social?'-social':'')+(expressive?'-expressive':'')+(personal?'-personal':'')+(desk?.voiceEnabled?'-voice':'')+(qa&&refined?'-measure':'');
  if(wardrobe)await wardrobe.boot(pet,server.url,suffix,server.coatURL);else await pet.loadURL(server.url+suffix);
 }).catch(e=>{recordLaunch('startup-failed');log(e.stack);console.error(e);app.quit()});
-app.on('before-quit',()=>{flushSamples();desk?.close();companion?.close();clearInterval(timer);watch?.kill();globalShortcut.unregisterAll();tray?.destroy();server?.close()});
+app.on('before-quit',()=>{if(wardrobe?.quit.waiting)return;flushSamples();desk?.close();companion?.close();clearInterval(timer);watch?.kill();globalShortcut.unregisterAll();tray?.destroy();server?.close()});

@@ -64,6 +64,33 @@ function createGate({root, managed, desk, onRevoke, ttl = 6000}) {
   };
 }
 
+function bindWardrobeQuit(app, installer, close) {
+  let waiting = false;
+  let requested = false;
+
+  function beforeQuit(event) {
+    requested = true;
+    if (waiting) { event.preventDefault(); return; }
+    if (!installer.active) {
+      app.removeListener('before-quit', beforeQuit);
+      close();
+      return;
+    }
+
+    event.preventDefault();
+    waiting = true;
+    const resume = () => {
+      waiting = false;
+      app.quit();
+    };
+    void installer.cancelAndWait().then(resume, resume);
+  }
+
+  // The host checks waiting before releasing its bridge and windows.
+  app.prependListener('before-quit', beforeQuit);
+  return {get waiting() { return waiting; }, get requested() { return requested; }};
+}
+
 async function createWardrobe({app, desk, ipcMain, stateDir, coreFile, portraitFile}) {
   const root = path.join(stateDir, 'wardrobe-xmas');
   let viewer, epoch = 0;
@@ -78,11 +105,11 @@ async function createWardrobe({app, desk, ipcMain, stateDir, coreFile, portraitF
   const gate = createGate({root, managed, desk, onRevoke() { release(); installer.cancel(); }});
   const installer = createWardrobeInstaller({root:stateDir, isEnabled:()=>gate.enabled,
     notify:status=>desk.setWardrobeDownload(status)});
+  const quit = bindWardrobeQuit(app, installer, () => gate.close());
   desk.bindWardrobeInstaller({
-    async start() { if (await installer.start()) gate.check(); },
+    async start() { if (!quit.requested && await installer.start()) gate.check(); },
     cancel:installer.cancel
   });
-  app.once('before-quit', () => { gate.close(); release(); });
   async function preflight(target) {
     if (target.appearance === 'original') return;
     if (!gate.check()) throw new Error('Local wardrobe unavailable');
@@ -102,7 +129,7 @@ async function createWardrobe({app, desk, ipcMain, stateDir, coreFile, portraitF
     viewer = instance;
   }
   return {
-    root: () => gate.activeRoot, gate,
+    root: () => gate.activeRoot, gate, quit,
     boot(pet, stockURL, suffix, getCoatURL) {
       return navigate({pet, desk, ipcMain, stockURL, suffix, preflight,
         getAltURL: () => viewer?.url, getCoatURL,
@@ -110,4 +137,4 @@ async function createWardrobe({app, desk, ipcMain, stateDir, coreFile, portraitF
     }
   };
 }
-module.exports = {createWardrobe, createGate};
+module.exports = {createWardrobe, createGate, bindWardrobeQuit};
