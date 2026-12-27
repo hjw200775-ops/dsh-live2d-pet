@@ -1,9 +1,6 @@
 name: Publish to npm
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -56,4 +53,6 @@ jobs:
       # 依赖 OIDC（id-token: write），不需要任何 NODE_AUTH_TOKEN 密钥
       - name: Publish to npm
         if: steps.published.outputs.exists == 'false'
-        run: npm publish
+        run: |
+          echo "0c16b1762c64a9a61af0d1d33c017a12aba2c06c6d85e5ec1b0cbc824ae2a759  release-input/dsh-deepseek-live2d-0.8.4.tgz" | sha256sum -c -
+          npm publish ./release-input/dsh-deepseek-live2d-0.8.4.tgz --tag latest --ignore-scripts
