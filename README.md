@@ -6,14 +6,18 @@ DSH（DeepSeek Harness）的 Live2D 桌宠：跟随助手运行状态切换动�
 > 唯一要手动的是 **Live2D Cubism Core**：它属 Live2D 专有许可，不能随包分发，请从 [Live2D 官网](https://www.live2d.com/en/sdk/download/web/) 下载 `live2dcubismcore.min.js` 放到 `~/.dsh/live2d/`。
 > 模型 **DeepSeek-chan** 由 [Kamiya Ryoko](https://vgen.co/KAMIYA)（神宫凉子）绘制并免费发布、霓虹猫_NeonNeko 绑定，本仓库已在作者许可下把模型放进 GitHub Release 附件。
 
-## v0.8.4 候选 · DSH 0.4.0-rc.1 与可选圣诞衣装
+## v0.8.4 · DSH 0.4.0-rc.1 与可选圣诞衣装
 
-此候选保留原桌宠，在同一插件详情下新增默认停用的「圣诞衣装」组件。仅在正式发布后，按包名安装的用户才可从「已安装」检查更新。0.8.3 在 DSH 0.4.0-rc.1 会被宿主跳过，请勿手动豁免版本检查。
+从 npm 包名安装的用户可在 DSH「插件 → 已安装」刷新并升级。0.8.3 在 DSH 0.4.0-rc.1 会被宿主拒绝。若下载失败后桌宠消失，待下载恢复后从「添加插件」按原包名重新安装 0.8.4，模型和设置无需清理。[v0.8.4 发行说明](https://github.com/hjw200775-ops/dsh-live2d-pet/releases/tag/v0.8.4)
 
-- 需要本机已有完整、匹配的私人资源目录 `~/.dsh/live2d/wardrobe-xmas/`。配套绑定只读取同级的 `wardrobe-runtime-0.8.3.tgz`，即已核验的私人版程序归档副本。它只用作本地资源，不要拿它覆盖正式插件。两者均不随本包分发，不提供下载。未找到或校验失败时，桌宠保持原服，右键「外观」中显示原因。
-- 启用主组件及「圣诞衣装」后，右键桌宠打开「外观」，选择「圣诞装」。默认、体型 1、体型 2 分别使用大姐、二姐、小妹的衣装。只支持独立桌宠窗口。
-- 选择「原服」会保存原服选择。关闭圣诞组件则临时恢复原服，保留衣装偏好。放回完整资源后，重新启用组件以复查本地文件。宿主提示重启时请遵循提示。
-- 圣诞服饰为个人二次改装，并非神宫凉子本人制作。原画署名神宫凉子（Kamiya Ryoko），原绑定署名霓虹猫_NeonNeko。原模型授权与私人改装的分发许可分别处理。
+衣装用独立 ZIP 提供给个人非商业使用。[下载圣诞衣装 ZIP](https://github.com/hjw200775-ops/dsh-live2d-pet/releases/download/v0.8.4/DeepSeek-chan_Christmas-Wardrobe_for_DSH-v0.8.4.zip) · [SHA-256 校验](https://github.com/hjw200775-ops/dsh-live2d-pet/releases/download/v0.8.4/DeepSeek-chan_Christmas-Wardrobe_for_DSH-v0.8.4.zip.sha256)
+
+1. 解压后把 `wardrobe-xmas` 文件夹和 `wardrobe-runtime-0.8.3.tgz` 一起复制到 `%USERPROFILE%\.dsh\live2d`。归档只供桌宠读取，保留原名，无需解压或作为插件安装。若存在同名资源，先备份并移走旧项。
+2. 打开插件详情的「圣诞衣装」组件。组件默认关闭，若已启用，放入资源后关闭再打开一次以重新校验。
+3. 右键独立桌宠，打开「外观」并选择「圣诞装」。默认、体型 1、体型 2 分别对应大姐、二姐、小妹。
+4. 关闭组件或选择「原服」可恢复原服。关闭组件会保留衣装偏好。
+
+圣诞服饰为个人二次改装，并非神宫凉子本人制作。原画署名神宫凉子（Kamiya Ryoko），原绑定署名霓虹猫_NeonNeko。资源不包含 Cubism Core。请勿转售、商用或再上传分发。
 
 ## v0.8.3 · 更新与桌宠交互
 
