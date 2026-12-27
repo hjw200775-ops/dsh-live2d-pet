@@ -679,7 +679,7 @@ app.whenReady().then(async()=>{
      send:value=>{if(pet&&!pet.isDestroyed())pet.webContents.send('voice',value)}});
    ipcMain.on('voice-ended',(_,id)=>companion.ended(id));
  }
- const wardrobe=personal&&!qa?require('./boot-coats.cjs').createWardrobe({
+ const wardrobe=personal&&!qa?await require('./boot-coats.cjs').createWardrobe({
    app, desk, ipcMain, stateDir, portraitFile,
    coreFile:process.env.DSH_R231_CORE||path.join(app.getPath('home'),'.dsh/live2d/live2dcubismcore.min.js')
  }):null

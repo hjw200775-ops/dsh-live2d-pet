@@ -6,6 +6,12 @@ DSH（DeepSeek Harness）的 Live2D 桌宠：跟随助手运行状态切换动�
 > 唯一要手动的是 **Live2D Cubism Core**：它属 Live2D 专有许可，不能随包分发，请从 [Live2D 官网](https://www.live2d.com/en/sdk/download/web/) 下载 `live2dcubismcore.min.js` 放到 `~/.dsh/live2d/`。
 > 模型 **DeepSeek-chan** 由 [Kamiya Ryoko](https://vgen.co/KAMIYA)（神宫凉子）绘制并免费发布、霓虹猫_NeonNeko 绑定，本仓库已在作者许可下把模型放进 GitHub Release 附件。
 
+## v0.8.5 候选 · 一键安装圣诞衣装
+
+在 DSH 「插件 → 已安装」启用「圣诞衣装」后，右键独立桌宠，打开「外观」，点击「下载并安装（约 73 MB）」。下载可取消或重试。安装完成后选择「圣诞装」。已有完整衣装时可直接选择。安装沿用 0.8.4 的 GitHub Release 衣装资源，并校验归档和每项文件。
+
+缺资源的桌宠继续使用原服。同名的现有衣装资源会保留。若提示本地资源损坏，请先备份并移走那两项衣装资源，再重新启用组件。原模型、Core 与个人设置无需清理。
+
 ## v0.8.4 · DSH 0.4.0-rc.1 与可选圣诞衣装
 
 从 npm 包名安装的用户可在 DSH「插件 → 已安装」刷新并升级。0.8.3 在 DSH 0.4.0-rc.1 会被宿主拒绝。若下载失败后桌宠消失，待下载恢复后从「添加插件」按原包名重新安装 0.8.4，模型和设置无需清理。[v0.8.4 发行说明](https://github.com/hjw200775-ops/dsh-live2d-pet/releases/tag/v0.8.4)

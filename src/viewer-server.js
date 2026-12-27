@@ -210,7 +210,9 @@ export async function startViewer(config) {
       } else if (festive && outfits.has(key)) {
         const rel = outfits.get(key);
         if (!config.wardrobe?.ready) { res.writeHead(404).end(); return; }
-        bytes = await readFile(path.join(config.wardrobeDir, rel));
+        const wardrobeDir = typeof config.wardrobeDir === 'function' ? config.wardrobeDir() : config.wardrobeDir;
+        if (!wardrobeDir) { res.writeHead(404).end(); return; }
+        bytes = await readFile(path.join(wardrobeDir, rel));
         if (config.wardrobe.lease !== lease || !validAsset(rel, bytes)) {
           res.writeHead(404).end(); return;
         }

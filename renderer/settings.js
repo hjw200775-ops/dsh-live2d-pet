@@ -50,6 +50,24 @@ let prefs,finite=1200
   outfit.insertBefore(fest, outfit.firstChild);
   outfit.insertBefore(orig, outfit.firstChild);
   outfit.insertBefore(status, orig);
+  const install = document.createElement('button');
+  install.type = 'button';
+  install.hidden = true;
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.hidden = true;
+  cancel.textContent = '取消';
+  function renderDownload(status, availability) {
+    const running = ['downloading','checking','committing'].includes(status?.state);
+    install.hidden = !['missing','binding'].includes(availability) || running;
+    cancel.hidden = availability === 'off' || !['downloading','checking'].includes(status?.state);
+    install.textContent = status && !['installed','cancelled'].includes(status.state) ?
+      '重试下载并安装（约 73 MB）' : '下载并安装（约 73 MB）';
+    install.onclick = () => act('install-wardrobe');
+    cancel.onclick = () => act('cancel-wardrobe');
+  }
+  outfit.insertBefore(install, orig);
+  outfit.insertBefore(cancel, orig);
 
   if (restore) { restore.textContent = "恢复原服"; restore.disabled = true; }
 
@@ -71,6 +89,7 @@ let prefs,finite=1200
     var busy = !!(state && state.busy);
     var off = !ready || busy;
     const availability = state?.availability || 'off';
+    renderDownload(state?.download, availability);
     const show = availability !== 'off';
     orig.hidden = fest.hidden = status.hidden = !show;
     orig.disabled = off; fest.disabled = off || availability !== 'ready';
@@ -90,12 +109,27 @@ let prefs,finite=1200
     fest.classList.toggle("on", fOn);
 
     var msg;
-    if (availability === 'missing') {
+    const download = state?.download;
+    if (availability !== 'off' && download?.state === 'downloading') {
+      msg = '正在下载 ' + Math.floor(download.received * 100 / download.total) + '%';
+    } else if (availability !== 'off' && ['checking','committing'].includes(download?.state)) {
+      msg = '正在校验并安装衣装…';
+    } else if (availability !== 'ready' && download?.state === 'cancelled') {
+      msg = '已取消衣装安装，继续使用原服。';
+    } else if (availability !== 'ready' && download?.state === 'conflict') {
+      msg = '已保留同名本地衣装文件。请备份并移走损坏的资源后重试。';
+    } else if (availability !== 'ready' && download?.state === 'invalid') {
+      msg = '下载包校验失败，继续使用原服。';
+    } else if (availability !== 'ready' && download?.state === 'network') {
+      msg = '下载失败，请检查网络后重试。';
+    } else if (availability !== 'ready' && download?.state === 'filesystem') {
+      msg = '写入衣装失败，请检查可用空间或文件权限后重试。';
+    } else if (availability === 'missing') {
       msg = '未找到本地圣诞衣装包 wardrobe-xmas，使用原服。';
     } else if (availability === 'binding') {
       msg = '本地配套绑定包缺失或校验失败，使用原服。';
     } else if (availability === 'invalid') {
-      msg = '本地圣诞衣装不完整或校验失败，使用原服。';
+      msg = '本地圣诞衣装不完整或校验失败。请备份并移走旧衣装资源，重新启用组件后重试。';
     } else if (state && state.warning) {
       msg = Object.prototype.hasOwnProperty.call(WARN, state.warning) ? WARN[state.warning] : "换装暂不可用";
     } else if (busy) {

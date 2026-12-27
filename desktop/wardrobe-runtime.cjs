@@ -55,4 +55,4 @@ function readRuntime(dir) {
   } catch { return null; }
   finally { if (fd !== undefined) fs.closeSync(fd); }
 }
-module.exports = {readRuntime};
+module.exports = {readRuntime, runtimeIdentity:Object.freeze({size:length,sha256:fingerprint})};

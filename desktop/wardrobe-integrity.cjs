@@ -105,4 +105,7 @@ function verifyWardrobe(root) {
 const hashes = Object.freeze(Object.fromEntries(
   assets.map(([key, , digest]) => [key, digest.toUpperCase()])
 ));
-module.exports = { verifyWardrobe, hashes };
+const assetsByPath = Object.freeze(Object.fromEntries(
+  assets.map(([key, size, sha256]) => [key, Object.freeze({size,sha256})])
+));
+module.exports = { verifyWardrobe, hashes, assetsByPath };

@@ -24,6 +24,9 @@ async function setup(dir,qa,native=false){
  const { createLookOptions } = await import("./look-options.mjs");
  let availability = 'off', desired = saved.theme === 'festive' ? 'festive' : 'original'
  let pending = false, restoreStock = false, stopped = false
+ let wardrobeInstaller, wardrobeDownload
+ function bindWardrobeInstaller(installer) { wardrobeInstaller=installer }
+ function setWardrobeDownload(status) { wardrobeDownload=status;send() }
  function syncWardrobe(){
    if(stopped||!pending||!lookOptions.state.ready||lookOptions.state.busy)return
    pending=false
@@ -90,7 +93,7 @@ async function setup(dir,qa,native=false){
  function send(){
   if(!panel||panel.isDestroyed()||!loaded)return
   const text=status.connected?({idle:'待机',answering:'回答中',thinking:({deep:'推理输出中',normal:'处理中',waiting:'等待响应'})[status.thinkingPhase]||'思考中',error:'出错'})[status.mode]:'未连接'
-  panel.webContents.send('prefs',{status:'DSH '+text+(status.activeCount>1?' ×'+status.activeCount:''),balance:status.connected?formatBalance(status.balance):'',prefs:{...prefs,paused,hover},lookControl:{...lookOptions.state,availability}})
+  panel.webContents.send('prefs',{status:'DSH '+text+(status.activeCount>1?' ×'+status.activeCount:''),balance:status.connected?formatBalance(status.balance):'',prefs:{...prefs,paused,hover},lookControl:{...lookOptions.state,availability,download:wardrobeDownload}})
  }
  function open(){
   if(!panel||panel.isDestroyed()){
@@ -131,6 +134,10 @@ async function setup(dir,qa,native=false){
    case 'radius':prefs=sanitizeDesktopPreferences({mouseFollow:{radius:value}},prefs);break
    case 'host':prefs.quitWithHost=!prefs.quitWithHost;break
    case 'pin':prefs.alwaysOnTop=!prefs.alwaysOnTop;pet.setAlwaysOnTop(prefs.alwaysOnTop);break
+   case 'install-wardrobe':
+     if (availability==='missing'||availability==='binding')return wardrobeInstaller?.start()
+     return
+   case 'cancel-wardrobe':return wardrobeInstaller?.cancel()
    case "theme":
      if (availability !== 'ready') return;
      if (value === 'original' && lookOptions.look.appearance === 'original' && !lookOptions.state.busy) {
@@ -220,7 +227,7 @@ async function setup(dir,qa,native=false){
   powerMonitor.on('unlock-screen',()=>{if(!userHidden)show()})
   app.on('second-instance',show)
  }
- return {activity,attach,restore,remember,act,setWardrobe,get look(){return lookOptions.look},bindLooks:lookOptions.bindLooks,get voiceEnabled(){return voice},get hover(){return hover},get air(){return air},get body(){return prefs.wardrobe.body},
+ return {activity,attach,restore,remember,act,setWardrobe,bindWardrobeInstaller,setWardrobeDownload,get look(){return lookOptions.look},bindLooks:lookOptions.bindLooks,get voiceEnabled(){return voice},get hover(){return hover},get air(){return air},get body(){return prefs.wardrobe.body},
   saveAir(value){if(air!==value){air=value;persist()}},
   get panel(){return panel},get zoom(){return zoom},get paused(){return paused},get adjusting(){return !!panel?.isVisible()},
   get follow(){return prefs.mouseFollow},get hidden(){return userHidden},
