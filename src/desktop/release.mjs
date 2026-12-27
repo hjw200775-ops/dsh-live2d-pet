@@ -4,7 +4,10 @@ import path from 'node:path';
 const home = homedir();
 
 const BLOCKED = [
-  /\.moc3$/i,
+  /\.(moc3|cmo3|can3|psb|mp[34]|webm|wav|ogg|zip|tgz)$/i,
+  /(^|\/)wardrobe-xmas\//i,
+  /(^|\/)coat-\d+\.mjs$/i,
+  /\.(model3|physics3|cdi3)\.json$/i,
   /\.png$/i,
   /\.psd$/i,
   /\.env$/i,

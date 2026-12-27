@@ -15,7 +15,7 @@ async function fixture(t) {
   await mkdir(path.join(dir, 'desktop'));
   await write('desktop/roam.cjs', '// fixture');
   await write('package.json', '{"type":"module"}');
-  for (const name of ['index.js', 'provision.mjs']) {
+  for (const name of ['index.js', 'christmas.js', 'provision.mjs']) {
     await copyFile(new URL('../src/' + name, import.meta.url), path.join(dir, 'src', name));
   }
   const legacy = await readFile(new URL('../src/legacy-desktop.js', import.meta.url), 'utf8');

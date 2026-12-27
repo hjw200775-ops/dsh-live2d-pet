@@ -679,7 +679,11 @@ app.whenReady().then(async()=>{
      send:value=>{if(pet&&!pet.isDestroyed())pet.webContents.send('voice',value)}});
    ipcMain.on('voice-ended',(_,id)=>companion.ended(id));
  }
- server=await startViewer({bridgeFile,activity:desk?.activity,multiplex:!!desk,nativeDSH,persona:()=>nativeDSH?undefined:companion?.context(),onDialogue:expressive?input=>{
+ const wardrobe=personal&&!qa?require('./boot-coats.cjs').createWardrobe({
+   app, desk, ipcMain, stateDir, portraitFile,
+   coreFile:process.env.DSH_R231_CORE||path.join(app.getPath('home'),'.dsh/live2d/live2dcubismcore.min.js')
+ }):null
+ server=await startViewer({wardrobe:wardrobe?.gate,wardrobeDir:wardrobe?.root,bridgeFile,activity:desk?.activity,multiplex:!!desk,nativeDSH,persona:()=>nativeDSH?undefined:companion?.context(),onDialogue:expressive?input=>{
    if(input.activityOnly)dialogue.ingest(input,performance.now());
    else if(companion)companion.ingest(input,performance.now(),mode);else dialogue.ingest(input,performance.now());
    if(qa)log('dialogue',input.mode,input.mood);
@@ -782,8 +786,7 @@ app.whenReady().then(async()=>{
  globalShortcut.register('Ctrl+Alt+K',down);
  globalShortcut.register('Ctrl+Alt+H',hide);
  }
- await pet.loadURL(server.url+(grabbing?'-grab':'')+(wrist?'-wrist':'')+(joint?'-joint':'')+(guard?'-contact':'')+(fine?'-locks':'')+(detailed?'-detail':'')+(refined?'-refined':'')+(social?'-social':'')+(expressive?'-expressive':'')+(personal?'-personal':'')+(desk?.voiceEnabled?'-voice':'')+(qa&&refined?'-measure':''));
+ const suffix=(grabbing?'-grab':'')+(wrist?'-wrist':'')+(joint?'-joint':'')+(guard?'-contact':'')+(fine?'-locks':'')+(detailed?'-detail':'')+(refined?'-refined':'')+(social?'-social':'')+(expressive?'-expressive':'')+(personal?'-personal':'')+(desk?.voiceEnabled?'-voice':'')+(qa&&refined?'-measure':'');
+ if(wardrobe)await wardrobe.boot(pet,server.url,suffix);else await pet.loadURL(server.url+suffix);
 }).catch(e=>{recordLaunch('startup-failed');log(e.stack);console.error(e);app.quit()});
 app.on('before-quit',()=>{flushSamples();desk?.close();companion?.close();clearInterval(timer);watch?.kill();globalShortcut.unregisterAll();tray?.destroy();server?.close()});
-
-

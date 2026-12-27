@@ -14,10 +14,12 @@ export async function localFile(root, relative) {
   return target;
 }
 
-export async function inspectModel(modelFile) {
+export async function inspectModel(modelFile, checkEntry) {
   const filename = await realpath(modelFile);
   const root = path.dirname(filename);
-  const model = JSON.parse(await readFile(filename, 'utf8'));
+  const entry = await readFile(filename);
+  checkEntry?.(entry);
+  const model = JSON.parse(entry.toString('utf8'));
   if (model.Version !== 3 || !model.FileReferences?.Moc || !model.FileReferences?.Textures?.length) throw new Error('Expected a Cubism model3.json with Moc and Textures');
   const refs = model.FileReferences;
   // Clone loaded JSON only. The author's entry and original resources stay untouched.

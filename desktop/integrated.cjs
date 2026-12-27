@@ -21,12 +21,57 @@ async function setup(dir,qa,native=false){
  const {recoveryGate}=await import('../src/desktop/recovery-gate.mjs')
  const recovery=recoveryGate()
  let motion={id:0},loaded=false,autonomy=saved.autonomy!==false,voice=saved.voiceOptIn===true&&saved.voice===true,bubbles=saved.bubbles!==false,online=false
- const persist=()=>{
-  try{
-   const tmp=file+'.'+process.pid+'.tmp'
-   fs.writeFileSync(tmp,JSON.stringify({...prefs,anchor,hover,air,autonomy,voice,voiceOptIn:voice,bubbles},null,2))
-   fs.renameSync(tmp,file)
-  }catch{log('保存候选设置失败')}
+ const { createLookOptions } = await import("./look-options.mjs");
+ let availability = 'off', desired = saved.theme === 'festive' ? 'festive' : 'original'
+ let pending = false, stopped = false
+ function syncWardrobe(){
+   if(stopped||!pending||!lookOptions.state.ready||lookOptions.state.busy)return
+   pending=false
+   const appearance=availability==='ready'?desired:'original'
+   if(lookOptions.look.appearance!==appearance)void lookOptions.choose({shape:lookOptions.look.shape,appearance},true)
+ }
+ function setWardrobe(value){
+   availability=value
+   pending=true
+   send()
+   queueMicrotask(syncWardrobe)
+ }
+ const lookOptions = createLookOptions({
+   shape: prefs.wardrobe.body,
+   theme: "original",
+   write(target) {
+     const nextPrefs = { ...prefs, wardrobe: { ...prefs.wardrobe, body: target.shape } };
+     persistLook(nextPrefs, target.appearance);
+     desired = target.appearance;
+     prefs = nextPrefs;
+   },
+   onState() { send(); if(pending)queueMicrotask(syncWardrobe); },
+   onError() { log("Look update failed."); }
+ });
+ const { randomBytes } = require("node:crypto");
+ function persistLook(nextPrefs, theme) {
+   const snapshot = { ...saved, ...nextPrefs, anchor, hover, air, autonomy, voice, voiceOptIn: voice, bubbles, theme };
+   const tmp = file + "." + randomBytes(8).toString("hex") + ".tmp";
+   let fd = fs.openSync(tmp, "wx");
+   try {
+     fs.writeFileSync(fd, JSON.stringify(snapshot));
+     fs.closeSync(fd);
+     fd = undefined;
+     fs.renameSync(tmp, file);
+   } catch {
+     if (fd !== undefined) {
+       try { fs.closeSync(fd); } catch { }
+     }
+     try { fs.unlinkSync(tmp); } catch { }
+     throw new Error("persist-look-failed");
+   }
+ }
+ function persist() {
+   try {
+     persistLook(prefs, desired);
+   } catch {
+     log("Save failed.");
+   }
  }
  const remember=(b)=>{
   if(!b)return
@@ -41,7 +86,7 @@ async function setup(dir,qa,native=false){
  function send(){
   if(!panel||panel.isDestroyed()||!loaded)return
   const text=status.connected?({idle:'待机',answering:'回答中',thinking:({deep:'推理输出中',normal:'处理中',waiting:'等待响应'})[status.thinkingPhase]||'思考中',error:'出错'})[status.mode]:'未连接'
-  panel.webContents.send('prefs',{status:'DSH '+text+(status.activeCount>1?' ×'+status.activeCount:''),balance:status.connected?formatBalance(status.balance):'',prefs:{...prefs,paused,hover}})
+  panel.webContents.send('prefs',{status:'DSH '+text+(status.activeCount>1?' ×'+status.activeCount:''),balance:status.connected?formatBalance(status.balance):'',prefs:{...prefs,paused,hover},lookControl:{...lookOptions.state,availability}})
  }
  function open(){
   if(!panel||panel.isDestroyed()){
@@ -82,9 +127,25 @@ async function setup(dir,qa,native=false){
    case 'radius':prefs=sanitizeDesktopPreferences({mouseFollow:{radius:value}},prefs);break
    case 'host':prefs.quitWithHost=!prefs.quitWithHost;break
    case 'pin':prefs.alwaysOnTop=!prefs.alwaysOnTop;pet.setAlwaysOnTop(prefs.alwaysOnTop);break
-   case 'restore':prefs.wardrobe=defaultWardrobe();break
+   case "theme":
+     if (availability !== 'ready') return;
+     if (value === 'original' && lookOptions.look.appearance === 'original' && !lookOptions.state.busy) {
+       desired = 'original'; persist(); send(); return
+     }
+     return lookOptions.choose({ shape: lookOptions.look.shape, appearance: value });
+   case "restore":
+     if(lookOptions.state.busy)return
+     if(lookOptions.look.appearance==='festive')return lookOptions.choose({shape:lookOptions.look.shape,appearance:'original'})
+     prefs.wardrobe=defaultWardrobe()
+     lookOptions.setOriginalShape(prefs.wardrobe.body)
+     break
    case 'dress':
     if(!value||!Object.hasOwn(prefs.wardrobe,value.key))return
+    if (lookOptions.state.busy) { return; }
+    if (value.key === "body" && lookOptions.look.appearance==='festive') {
+      return lookOptions.choose({ shape: value.value, appearance: 'festive' });
+    }
+    if (value.key === 'body' && !lookOptions.setOriginalShape(value.value))return
     prefs=sanitizeDesktopPreferences({wardrobe:{...prefs.wardrobe,[value.key]:value.value}},prefs);break
    case 'pause':if(!ops.busy())paused=!paused;break
    case 'auto':paused=false;motion={id:motion.id+1,key:'Auto'};break
@@ -155,12 +216,11 @@ async function setup(dir,qa,native=false){
   powerMonitor.on('unlock-screen',()=>{if(!userHidden)show()})
   app.on('second-instance',show)
  }
- return {activity,attach,restore,remember,act,get voiceEnabled(){return voice},get hover(){return hover},get air(){return air},get body(){return prefs.wardrobe.body},
+ return {activity,attach,restore,remember,act,setWardrobe,get look(){return lookOptions.look},bindLooks:lookOptions.bindLooks,get voiceEnabled(){return voice},get hover(){return hover},get air(){return air},get body(){return prefs.wardrobe.body},
   saveAir(value){if(air!==value){air=value;persist()}},
   get panel(){return panel},get zoom(){return zoom},get paused(){return paused},get adjusting(){return !!panel?.isVisible()},
   get follow(){return prefs.mouseFollow},get hidden(){return userHidden},
-  payload:()=>({autonomy:!qa&&autonomy&&!panel?.isVisible(),wardrobe:prefs.wardrobe,mode:status.mode,phase:status.thinkingPhase,motion,paused}),
-  close(){activity.dispose();tray?.destroy()}}
+  payload:()=>({autonomy:!qa&&autonomy&&!panel?.isVisible(),wardrobe:({ ...prefs.wardrobe, body: lookOptions.renderShape }),mode:status.mode,phase:status.thinkingPhase,motion,paused}),
+  close(){stopped=true;activity.dispose();tray?.destroy()}}
 }
 module.exports={setup,frame,size}
-

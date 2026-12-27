@@ -25,11 +25,99 @@ function row(parent){
  const el=document.createElement('div');el.className='choices';parent.append(el);return el
 }
 let prefs,finite=1200
+;(function () {
+  const outfit = $("outfit");
+  const restore = document.querySelector('[data-act="restore"]');
+  const btnCls = restore ? restore.className : "";
+
+  var status = document.createElement("div");
+  status.id = "outfit-status";
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  status.textContent = "换装暂不可用";
+
+  function themeBtn(id, label, theme) {
+    var b = document.createElement("button");
+    b.id = id; b.type = "button"; b.className = btnCls;
+    b.textContent = label; b.disabled = true;
+    b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", function () { act("theme", theme); });
+    return b;
+  }
+  var orig = themeBtn("outfit-original", "原服", "original");
+  var fest = themeBtn("outfit-festive", "圣诞装", "festive");
+
+  outfit.insertBefore(fest, outfit.firstChild);
+  outfit.insertBefore(orig, outfit.firstChild);
+  outfit.insertBefore(status, orig);
+
+  if (restore) { restore.textContent = "恢复原服"; restore.disabled = true; }
+
+  function bodyBtns() { return outfit.querySelectorAll("[data-body]"); }
+  function markLookBody(el, key, value) {
+    if (key === "body") { el.dataset.body = value; el.disabled = true; }
+    return el;
+  }
+
+  const WARN = {
+    invalid: "换装数据无效，未做更改",
+    failed: "换装失败，已回滚",
+    unavailable: "圣诞装未能加载，已恢复原服",
+    uncertain: "换装结果不确定，请重新启动桌宠"
+  };
+
+  function syncLookControls(state) {
+    var ready = !!(state && state.ready);
+    var busy = !!(state && state.busy);
+    var off = !ready || busy;
+    const availability = state?.availability || 'off';
+    const show = availability !== 'off';
+    orig.hidden = fest.hidden = status.hidden = !show;
+    orig.disabled = off; fest.disabled = off || availability !== 'ready';
+    if (restore) {
+      restore.disabled = busy;
+      restore.textContent = state?.look?.appearance === 'festive' ? '恢复原服' : '恢复原始装扮';
+    }
+    var b2 = bodyBtns(), j;
+    for (j = 0; j < b2.length; j++) b2[j].disabled = busy;
+
+    const look = (state && state.look) || {};
+    const app = look.appearance;
+    const oOn = app === "original", fOn = app === "festive";
+    orig.setAttribute("aria-pressed", oOn ? "true" : "false");
+    fest.setAttribute("aria-pressed", fOn ? "true" : "false");
+    orig.classList.toggle("on", oOn);
+    fest.classList.toggle("on", fOn);
+
+    var msg;
+    if (availability === 'missing') {
+      msg = '未找到本地圣诞衣装包 wardrobe-xmas，使用原服。';
+    } else if (availability === 'binding') {
+      msg = '本地配套绑定包缺失或校验失败，使用原服。';
+    } else if (availability === 'invalid') {
+      msg = '本地圣诞衣装不完整或校验失败，使用原服。';
+    } else if (state && state.warning) {
+      msg = Object.prototype.hasOwnProperty.call(WARN, state.warning) ? WARN[state.warning] : "换装暂不可用";
+    } else if (busy) {
+      msg = "切换中…";
+    } else if (!ready) {
+      msg = "换装暂不可用";
+    } else if (app === "festive") {
+      msg = "当前装扮：圣诞装";
+    } else {
+      msg = "当前装扮：原服";
+    }
+    status.textContent = msg;
+  }
+
+  window.markLookBody = markLookBody;
+  window.syncLookControls = syncLookControls;
+})();
 const bindings=[]
 for(const [id,list] of [['outfit',OUTFIT_CONTROLS],['faces',FACE_CONTROLS]]){
  for(const {key,label,options} of list.filter(c=>c.options)){
   const holder=row($(id));holder.append(label)
-  for(const [value,name] of options)bindings.push([button(holder,name,()=>act('dress',{key,value})),key,value])
+  for(const [value,name] of options)bindings.push([window.markLookBody(button(holder,name,()=>act('dress',{key,value})),key,value),key,value])
  }
  const toggles=row($(id))
  for(const {key,label} of list.filter(c=>!c.options))
@@ -45,6 +133,7 @@ range.onchange=()=>act('radius',+range.value)
 number.onchange=()=>{if(number.validity.valid&&number.value)act('radius',+number.value);else number.value=finite}
 all.onchange=()=>act('radius',all.checked?0:finite)
 listen(v=>{
+ window.syncLookControls(v.lookControl)
  $('activity').textContent=[v.status, v.balance,Math.round(v.prefs.zoom*100)+'%'].filter(Boolean).join('  ·  ')
  if(prefs&&JSON.stringify(prefs)===JSON.stringify(v.prefs))return
  prefs=v.prefs

@@ -1,3 +1,4 @@
+import { enabledFor } from './christmas.js';
 import {ensureBody} from './body.mjs';
 import {trackStops} from './turn-stop.mjs';
 import {localAgent} from './local-agent.mjs';
@@ -127,7 +128,7 @@ async function activate(ctx, config, state, signal, releases) {
   const balanceTimer=setInterval(()=>{void balance.refresh(false);},60000);
   releases.push(() => clearInterval(balanceTimer));
   void balance.refresh(false);
-  const stopBridge=bridgeFile?startBridgePublisher({activity,bridgeFile,balance}):()=>{};
+  const stopBridge=bridgeFile?startBridgePublisher({activity,bridgeFile,balance,wardrobeEnabled:()=>enabledFor(state)}):()=>{};
   releases.push(stopBridge);
   let viewer;
   // An embedded overlay already shares the activity instance. Publishing
@@ -174,6 +175,3 @@ async function activate(ctx, config, state, signal, releases) {
   if (previous) await launch();
   else void launch().catch(error => { if (!signal.aborted) log(`[live2d] 桌宠启动失败：${error?.message || error}`); });
 }
-
-
-

@@ -8,3 +8,6 @@
         # 首次启动自动下载模型（约 48 MB）与 Electron 运行时（约 100 MB），只需一次。
         # 想自己控制就设成 false，然后手动执行 npx dsh-live2d-setup。
         autoFetchModel: true
+    - id: deepseek-live2d-christmas
+      name: dsh-deepseek-live2d/christmas
+      disabled: true

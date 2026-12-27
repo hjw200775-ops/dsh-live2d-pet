@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 /** Push the reduced activity snapshot to the desktop pet. Missing bridge file means the pet is not running. */
-export function startBridgePublisher({ activity, bridgeFile, balance, fetchImpl = fetch, intervalMs = 1000 }) {
+export function startBridgePublisher({ activity, bridgeFile, balance, wardrobeEnabled, fetchImpl = fetch, intervalMs = 1000 }) {
   let timer;
   let stopped = false;
   const tick = async () => {
@@ -12,6 +12,7 @@ export function startBridgePublisher({ activity, bridgeFile, balance, fetchImpl 
       if (!Number.isInteger(port) || port < 1 || port > 65535 || typeof info.token !== 'string' || info.token.length < 16) return;
       const snap = activity.snapshot();
       const payload = { mode: snap.mode, thinkingPhase: snap.thinkingPhase, activeCount: snap.activeCount || 0 };
+      if (wardrobeEnabled) payload.christmas = wardrobeEnabled() === true;
       if (balance) payload.balance = balance.snapshot();
       const response = await fetchImpl(`http://127.0.0.1:${port}/bridge`, {
         method: 'POST',

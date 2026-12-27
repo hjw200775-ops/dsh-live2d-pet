@@ -41,6 +41,9 @@ export async function startViewer(config) {
   const bridgeToken = config.bridgeFile ? randomBytes(24).toString('hex') : '';
   const preferences=await createPreferences(config.preferencesFile);
   const streams=new Set();let telemetry=null;
+  const { hashes } = require('../desktop/wardrobe-integrity.cjs');
+  const validAsset = (key, bytes) => config.wardrobe?.ready &&
+    createHash('sha256').update(bytes).digest('hex').toUpperCase() === hashes[key];
   let state, portrait, failure;
   try {
     if (!config.modelFile) throw new Error(
@@ -56,7 +59,9 @@ export async function startViewer(config) {
       `· 下载后放到：${config.configDir || '~/.dsh/live2d'}/live2dcubismcore.min.js`,
     );
     if (!path.isAbsolute(config.modelFile) || !path.isAbsolute(config.coreFile)) throw new Error('modelFile 和 coreFile 必须使用绝对路径');
-    state = await inspectModel(config.modelFile);
+    state = await inspectModel(config.modelFile, config.festiveBody ? bytes => {
+      if (!validAsset('elder/sdk/holiday.model3.json', bytes)) throw new Error('Invalid wardrobe manifest');
+    } : undefined);
     if (config.portraitFile) portrait = await inspectModel(config.portraitFile);
     config.coreFile = await realpath(config.coreFile);
   } catch (e) {
@@ -80,6 +85,11 @@ export async function startViewer(config) {
       if (name.endsWith('.mjs')) staticFiles.set(`runtime/${name}`, path.join(runtimeDir, name));
     }
   }
+  const outfits = new Map();
+  if (config.wardrobeDir) for (const n of [1,2]) {
+    outfits.set('runtime/coat-'+n+'.mjs', 'src/runtime/coat-'+n+'.mjs');
+    outfits.set('assets/hat-'+n+'.png', 'renderer/assets/hat-'+n+'.png');
+  }
   staticFiles.set('core.js', config.coreFile);
   staticFiles.set('pixi.js', path.resolve(path.dirname(require.resolve('pixi.js')), '../browser/pixi.min.js'));
   staticFiles.set('live2d.js', path.join(path.dirname(require.resolve('pixi-live2d-display')), 'cubism4.min.js'));
@@ -96,6 +106,7 @@ export async function startViewer(config) {
         let input; try { input = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { res.writeHead(400).end(); return; }
         if (!input || !['idle', 'thinking', 'answering', 'error'].includes(input.mode)) { res.writeHead(400).end(); return; }
         const activityPacket=Object.hasOwn(input,'activeCount');
+        if (activityPacket && typeof input.christmas === 'boolean') config.wardrobe?.pulse(input.christmas);
         if(config.nativeDSH){
           if(activityPacket){
             const prev=config.activity?.snapshot?.();
@@ -174,6 +185,12 @@ export async function startViewer(config) {
       res.setHeader('Referrer-Policy', 'no-referrer');
       res.setHeader('Cache-Control', 'no-store');
       let bytes, type;
+      const binding = config.wardrobe?.ready && config.wardrobe.resource(key, config.festiveBody);
+      if (binding) {
+        res.setHeader('Content-Type', mime(key));
+        res.end(req.method === 'HEAD' ? undefined : binding);
+        return;
+      }
       if(key==='events' && config.activity && req.method==='GET') {
         res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store','Connection':'keep-alive'});
         streams.add(res);const send=s=>res.write(`data: ${JSON.stringify(s)}\n\n`);
@@ -186,6 +203,14 @@ export async function startViewer(config) {
         bytes=JSON.stringify({activity:config.activity?.snapshot()||{mode:'idle'},history:config.activity?.history()||[],telemetry});type='application/json';
       } else if (key === 'status.json') {
         bytes = JSON.stringify({ ok: !failure, error: failure, ...(config.a12?{a12:true}:{}), ...(config.nativeA12?{nativeA12:true}:{}), ...state?.report }); type = 'application/json; charset=utf-8';
+      } else if (outfits.has(key)) {
+        const rel = outfits.get(key);
+        if (!config.wardrobe?.ready) { res.writeHead(404).end(); return; }
+        bytes = await readFile(path.join(config.wardrobeDir, rel));
+        if (!validAsset(rel, bytes)) {
+          res.writeHead(404).end(); return;
+        }
+        type = mime(key);
       } else if (portrait && key === 'portrait/model.model3.json') {
         bytes = JSON.stringify(portrait.model); type = mime(key);
       } else if (key === 'model/model.model3.json' && state) {
@@ -198,8 +223,14 @@ export async function startViewer(config) {
         const file = key.startsWith('model/') ? state?.allowed.get(key.slice(6)) : key.startsWith('portrait/') ? portrait?.allowed.get(key.slice(9)) : staticFiles.get(key);
         if (!file) { res.writeHead(404).end(); return; }
         bytes = await readFile(file); type = mime(key);
+        if (config.festiveBody && key.startsWith('model/')) {
+          const rel = 'elder/sdk/' + key.slice(6);
+          if (!validAsset(rel, bytes)) {
+            res.writeHead(404).end(); return;
+          }
+        }
         // Only replace verified atlas revisions on this paired RC3 rig.
-        if (portrait && config.seatPreview) {
+        if (portrait && config.seatPreview && !config.festiveBody) {
           const patch=key==='portrait/大肥鱼.4096/texture_00.png'?['chin','a94e61d0f5a857b0c860b65d6c844b3f7dbb9e0dd53a72c21bc29a544ae48652']:
             key==='model/model.4096/texture_07.png'?['cast','c466fab9283ed9d38221e8bef59b1331df62833cf1ebeb81d9476f1eb6dc1b3c']:null;
           if(patch && createHash('sha256').update(bytes).digest('hex')===patch[1]){
@@ -225,4 +256,3 @@ export async function startViewer(config) {
   });
   return { url: `${origin}/${token}/index.html${portrait ? '#fusion' : ''}`, report: state?.report, error: failure, close: async () => {clearRetry();if(unsubscribeLink)unsubscribeLink();for(const res of streams)res.end();await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});await preferences.flush();if(config.bridgeFile)await rm(config.bridgeFile,{force:true});if(ownsActivity)config.activity.dispose();} };
 }
-
