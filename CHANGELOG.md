@@ -1,3 +1,8 @@
+## 0.8.7
+
+- Accept DeepSeek Harness 0.4.0-rc.2 in the native plugin compatibility check.
+- No changes to models, motion, or the optional Christmas component.
+
 # 更新记录
 
 ## 0.8.5（候选）
